@@ -12,6 +12,7 @@ Binds strictly to 127.0.0.1. Exposes typed endpoints for:
 from __future__ import annotations
 
 import io
+import logging
 import os
 import sys
 import time
@@ -33,10 +34,11 @@ if str(_src) not in sys.path:
 from intellifile.paths import database_path
 from intellifile.database import Database
 from intellifile.vector_store import SQLiteFlatVectorStore
-from intellifile.embedding_provider import SentenceTransformerProvider
+from intellifile.embedding_provider import DualModeEmbeddingProvider, EngineMode
 from intellifile.ai_agent import AIAgent
 from intellifile.scanner import ScanWorker
 from intellifile.models import SUPPORTED_EXTENSIONS, VIDEO_EXTENSIONS, classify_video
+from intellifile.extractors import extract_file_content
 from intellifile.person_service import PersonService
 from intellifile.sarvam_service import SarvamService
 from intellifile.privacy_engine import PrivacyEngine
@@ -45,6 +47,7 @@ from fastapi import UploadFile, File
 from PIL import Image, ImageFilter
 
 # Initialize core services
+logger = logging.getLogger(__name__)
 app = FastAPI(title="FILE XTRACTOR Core API", version="4.0.0")
 
 app.add_middleware(
@@ -58,7 +61,7 @@ app.add_middleware(
 # Global singletons
 _db: Optional[Database] = None
 _vector_store: Optional[SQLiteFlatVectorStore] = None
-_embed_provider: Optional[SentenceTransformerProvider] = None
+_embed_provider: Optional[DualModeEmbeddingProvider] = None
 _agent: Optional[AIAgent] = None
 _person_service: Optional[PersonService] = None
 _sarvam_service: Optional[SarvamService] = None
@@ -84,7 +87,12 @@ def get_services():
         db_p = database_path()
         _db = Database(db_p)
         _vector_store = SQLiteFlatVectorStore(db_p)
-        _embed_provider = SentenceTransformerProvider()
+        _embed_provider = DualModeEmbeddingProvider()
+        try:
+            _embed_provider.set_mode(_db.get_privacy_setting("engine_mode", EngineMode.HYBRID_MAX_PRECISION.value))
+            _embed_provider.set_matryoshka_dimension(int(_db.get_privacy_setting("matryoshka_dimension", "768") or 768))
+        except (TypeError, ValueError):
+            logger.warning("Ignoring invalid persisted embedding engine settings")
         _person_service = PersonService(_db)
         _sarvam_service = SarvamService(_db)
         _privacy_engine = PrivacyEngine(_db)
@@ -112,6 +120,11 @@ class SearchRequest(BaseModel):
     save_history: Optional[bool] = True
     privacy_token: Optional[str] = None
     privacy_scope: Optional[str] = "NORMAL"
+
+
+class EngineModeUpdateRequest(BaseModel):
+    mode: str
+    matryoshka_dimension: Optional[int] = 768
 
 
 class OpenFileRequest(BaseModel):
@@ -191,6 +204,43 @@ class AddReferencePhotoRequest(BaseModel):
 
 
 # ── Health & System Status Endpoints ──────────────────────────────────────────
+
+@app.get("/api/settings/engine-mode")
+def get_engine_mode():
+    get_services()
+    assert _embed_provider is not None
+    return {
+        "mode": _embed_provider.mode.value,
+        "matryoshka_dimension": _embed_provider.matryoshka_dimension,
+        "available_modes": [mode.value for mode in EngineMode],
+    }
+
+
+@app.post("/api/settings/engine-mode")
+def update_engine_mode(req: EngineModeUpdateRequest):
+    get_services()
+    assert _embed_provider is not None
+    try:
+        previous_mode = _embed_provider.mode
+        previous_dimension = _embed_provider.matryoshka_dimension
+        mode = EngineMode(req.mode)
+        if req.matryoshka_dimension is not None:
+            _embed_provider.set_matryoshka_dimension(req.matryoshka_dimension)
+        _embed_provider.set_mode(mode)
+        _db.set_privacy_setting("engine_mode", mode.value)
+        _db.set_privacy_setting("matryoshka_dimension", str(_embed_provider.matryoshka_dimension))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "mode": _embed_provider.mode.value,
+        "matryoshka_dimension": _embed_provider.matryoshka_dimension,
+        "available_modes": [item.value for item in EngineMode],
+        "reindex_recommended": (
+            previous_mode is not _embed_provider.mode
+            or previous_dimension != _embed_provider.matryoshka_dimension
+        ),
+    }
+
 
 @app.get("/api/status")
 def get_system_status():
@@ -411,6 +461,12 @@ def get_file_detail(file_id: int, privacy_token: Optional[str] = None):
     p_state = (record.get("privacy_state") or "NORMAL").upper()
     if p_state == "HIDDEN" and not is_auth:
         raise HTTPException(status_code=404, detail="File record not found")
+
+    if is_auth and pe and p_state in ("PROTECTED", "HIDDEN"):
+        try:
+            record = pe.decrypt_file_record(record, is_authenticated=True)
+        except Exception as exc:
+            raise HTTPException(status_code=423, detail="Protected content is not available in this session") from exc
 
     res = dict(record)
     if p_state == "PROTECTED" and not is_auth:
@@ -706,7 +762,7 @@ def get_indexing_progress():
 
 def run_folder_scan(folder_path_str: str):
     global _indexing_status
-    db, _ = get_services()
+    db, agent = get_services()
 
     with _indexing_lock:
         if _indexing_status["is_scanning"]:
@@ -719,7 +775,15 @@ def run_folder_scan(folder_path_str: str):
 
     try:
         # Use existing ScanWorker logic directly
-        worker = ScanWorker(db, folder_path_str, enable_vlm=True)
+        worker = ScanWorker(
+            db,
+            folder_path_str,
+            enable_vlm=True,
+            privacy_engine=agent.privacy_engine,
+            person_service=agent.person_service,
+            embedding_provider=_embed_provider,
+            vector_store=_vector_store,
+        )
         def on_prog(cur, tot, fn):
             with _indexing_lock:
                 _indexing_status["current_count"] = cur
@@ -1269,12 +1333,40 @@ def update_file_privacy(file_id: int, req: UpdateFilePrivacyRequest):
     if pe and pe.is_password_configured():
         if not pe.validate_session(req.privacy_token):
             raise HTTPException(status_code=403, detail="Password authentication required to change file privacy.")
-    db.update_file_privacy(
-        file_id=file_id,
-        privacy_state=req.privacy_state.upper(),
-        manual=True,
-    )
-    return {"status": "updated", "file_id": file_id, "privacy_state": req.privacy_state.upper()}
+    new_state = req.privacy_state.upper()
+    if new_state not in ("NORMAL", "PROTECTED", "HIDDEN"):
+        raise HTTPException(status_code=422, detail="privacy_state must be NORMAL, PROTECTED, or HIDDEN")
+    record = db.get_file_by_id(file_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="File record not found")
+    if new_state in ("PROTECTED", "HIDDEN"):
+        if not pe or not pe.content_encryption_available:
+            raise HTTPException(status_code=503, detail="Unlock privacy after installing cryptography to encrypt file content")
+        try:
+            pe.encrypt_file_content(file_id)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Could not encrypt protected file content: {exc}") from exc
+    elif (
+        record.get("encrypted_content_status") == "PENDING"
+        or str(record.get("extracted_text") or "").startswith("enc:v1:")
+        or str(record.get("ocr_text") or "").startswith("enc:v1:")
+    ):
+        if not pe:
+            raise HTTPException(status_code=503, detail="PrivacyEngine not initialized")
+        try:
+            if record.get("encrypted_content_status") == "PENDING":
+                extracted, ocr = extract_file_content(Path(record["path"]))
+                record["extracted_text"], record["ocr_text"] = extracted, ocr
+            else:
+                record = pe.decrypt_file_record(record, is_authenticated=True)
+            db.store_file_text(
+                Path(record["path"]), record.get("extracted_text", ""),
+                record.get("ocr_text", ""), force_plain=True,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Could not decrypt file content: {exc}") from exc
+    db.update_file_privacy(file_id=file_id, privacy_state=new_state, manual=True)
+    return {"status": "updated", "file_id": file_id, "privacy_state": new_state}
 
 
 # ── Mount Built Frontend SPA (if present) ────────────────────────────────────

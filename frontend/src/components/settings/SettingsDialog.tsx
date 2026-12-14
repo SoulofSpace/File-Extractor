@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Cpu, Sliders, Database, CheckCircle2, Lock, UserCheck, Mic, Globe } from 'lucide-react';
-import { SystemStatus, PrivacySettings, PrivacyStatus } from '../../api/types';
+import { SystemStatus, PrivacySettings, PrivacyStatus, EngineModeSettings, EmbeddingEngineMode } from '../../api/types';
 import { apiClient } from '../../api/client';
 import { PasswordModal } from '../common/PasswordModal';
 
@@ -33,11 +33,30 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordModalMode, setPasswordModalMode] = useState<'setup' | 'verify' | 'recover'>('setup');
   const [privacyNotice, setPrivacyNotice] = useState('');
+  const [engineModeSettings, setEngineModeSettings] = useState<EngineModeSettings | null>(null);
+  const [isSavingEngineMode, setIsSavingEngineMode] = useState(false);
+  const [engineModeError, setEngineModeError] = useState('');
 
   useEffect(() => {
     apiClient.getPrivacySettings().then(setPrivacySettings).catch(() => {});
     apiClient.getPrivacyStatus(privacyToken).then(setPrivacyStatus).catch(() => {});
   }, [privacyToken]);
+
+  useEffect(() => {
+    apiClient.getEngineMode().then(setEngineModeSettings).catch(() => {});
+  }, []);
+
+  const handleEngineModeChange = async (mode: EmbeddingEngineMode, dimension: 512 | 768) => {
+    setIsSavingEngineMode(true);
+    setEngineModeError('');
+    try {
+      setEngineModeSettings(await apiClient.setEngineMode(mode, dimension));
+    } catch (err: any) {
+      setEngineModeError(err.message || 'Could not update the embedding engine.');
+    } finally {
+      setIsSavingEngineMode(false);
+    }
+  };
 
   const [isApplyingPolicies, setIsApplyingPolicies] = useState(false);
 
@@ -251,6 +270,53 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       {/* ── TAB 2: AI MODELS ──────────────────────────────────────────────── */}
       {activeTab === 'ai' && (
         <div className="space-y-6">
+          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-4">
+            <div>
+              <h3 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">Embedding Retrieval Engine</h3>
+              <p className="text-xs text-zinc-500 mt-1">Choose the local embedding mode used for semantic search.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <select
+                aria-label="Embedding engine mode"
+                value={engineModeSettings?.mode ?? 'HYBRID_MAX_PRECISION'}
+                disabled={!engineModeSettings || isSavingEngineMode}
+                onChange={(event) => handleEngineModeChange(
+                  event.target.value as EmbeddingEngineMode,
+                  engineModeSettings?.matryoshka_dimension ?? 768,
+                )}
+                className="flex-1 px-3 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-sm text-white disabled:opacity-50"
+              >
+                <option value="HYBRID_MAX_PRECISION">Hybrid Max Precision</option>
+                <option value="GEMMA_PURE">Gemma Pure</option>
+                <option value="LEGACY">Legacy MiniLM + CLIP</option>
+              </select>
+              <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-white/10">
+                {([512, 768] as const).map((dimension) => (
+                  <button
+                    key={dimension}
+                    type="button"
+                    disabled={!engineModeSettings || isSavingEngineMode}
+                    onClick={() => handleEngineModeChange(engineModeSettings!.mode, dimension)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      engineModeSettings?.matryoshka_dimension === dimension
+                        ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {dimension}d
+                  </button>
+                ))}
+              </div>
+            </div>
+            {engineModeSettings?.mode !== 'LEGACY' && (
+              <p className="text-[11px] text-zinc-500">
+                Gemma weights must be present in the local model cache. Existing files need Gemma vectors indexed before dense retrieval can use this mode.
+              </p>
+            )}
+            {isSavingEngineMode && <p className="text-xs text-sky-300">Applying engine settings…</p>}
+            {engineModeError && <p role="alert" className="text-xs text-rose-300">{engineModeError}</p>}
+          </div>
+
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
               <Cpu className="w-3.5 h-3.5 text-sky-400" />

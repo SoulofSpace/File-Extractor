@@ -35,6 +35,33 @@ class PersonService:
     def __init__(self, database: Database, face_service: Optional[FaceService] = None) -> None:
         self.database = database
         self.face_service = face_service or FaceService()
+        self._identity_update_callback = None
+
+    def set_identity_update_callback(self, callback) -> None:
+        self._identity_update_callback = callback
+
+    def _notify_file_identity_updates(self, file_ids: List[int] | set[int]) -> None:
+        if not self._identity_update_callback:
+            return
+        try:
+            ids = list(dict.fromkeys(int(file_id) for file_id in file_ids if file_id))
+            if ids:
+                self._identity_update_callback(ids)
+        except Exception:
+            logger.exception("Person identity embedding refresh failed")
+
+    def _notify_person_identity_updates(self, person_ids: List[int] | set[int]) -> None:
+        file_ids: set[int] = set()
+        for person_id in person_ids:
+            try:
+                file_ids.update(
+                    int(item.get("file_id") or item.get("id"))
+                    for item in self.database.get_person_files(int(person_id))
+                    if item.get("file_id") or item.get("id")
+                )
+            except Exception:
+                continue
+        self._notify_file_identity_updates(file_ids)
 
     @property
     def is_face_indexing_enabled(self) -> bool:
@@ -156,6 +183,7 @@ class PersonService:
             self.database.update_person(person_id, avatar_file_id=avatar_file_id)
 
         self.propagate_and_link_known_persons(person_id)
+        self._notify_person_identity_updates({person_id})
 
         return person_id
 
@@ -175,20 +203,29 @@ class PersonService:
 
     def rename_person(self, person_id: int, new_name: str) -> None:
         self.database.update_person(person_id, name=new_name.strip())
+        self._notify_person_identity_updates({person_id})
 
     def add_alias(self, person_id: int, alias: str) -> None:
         self.database.add_person_alias(person_id, alias.strip())
+        self._notify_person_identity_updates({person_id})
 
     def remove_alias(self, person_id: int, alias: str) -> None:
         self.database.remove_person_alias(person_id, alias.strip())
+        self._notify_person_identity_updates({person_id})
 
     def delete_person(self, person_id: int) -> None:
         """Requirement 40: Deleting identity removes profiles, embeddings, and links; does NOT delete files."""
+        affected = self.database.get_person_files(person_id) if hasattr(self.database, "get_person_files") else []
         self.database.delete_person(person_id)
+        self._notify_file_identity_updates({int(item.get("file_id") or item.get("id")) for item in affected if item.get("file_id") or item.get("id")})
 
     def merge_persons(self, source_person_id: int, target_person_id: int) -> None:
         """Requirement 10: Merges source person into target person."""
+        affected = []
+        if hasattr(self.database, "get_person_files"):
+            affected = self.database.get_person_files(source_person_id) + self.database.get_person_files(target_person_id)
         self.database.merge_persons(source_person_id, target_person_id)
+        self._notify_file_identity_updates({int(item.get("file_id") or item.get("id")) for item in affected if item.get("file_id") or item.get("id")})
 
     def split_person(
         self,
@@ -198,12 +235,27 @@ class PersonService:
         file_ids: Optional[List[int]] = None,
     ) -> int:
         """Requirement 10: Splits selected detections or files into a new person."""
-        return self.database.split_person(person_id, new_person_name, detection_ids, file_ids)
+        old_files = self.database.get_person_files(person_id) if hasattr(self.database, "get_person_files") else []
+        new_id = self.database.split_person(person_id, new_person_name, detection_ids, file_ids)
+        self._notify_person_identity_updates({person_id, new_id})
+        if detection_ids and hasattr(self.database, "get_face_detection_by_id"):
+            split_files = [
+                int(row["file_id"])
+                for row in (self.database.get_face_detection_by_id(did) for did in detection_ids)
+                if row and row.get("file_id")
+            ]
+            self._notify_file_identity_updates(split_files)
+        elif file_ids:
+            self._notify_file_identity_updates(file_ids)
+        else:
+            self._notify_file_identity_updates({int(item.get("file_id") or item.get("id")) for item in old_files if item.get("file_id") or item.get("id")})
+        return new_id
 
     def name_cluster(self, cluster_id: int, person_name: str) -> int:
         """Requirement 9: Names an unknown face cluster into an approved person and propagates across photos."""
         pid = self.database.name_cluster(cluster_id, person_name.strip())
         self.propagate_and_link_known_persons(pid)
+        self._notify_person_identity_updates({pid})
         return pid
 
     def process_file_faces_and_entities(
@@ -455,7 +507,7 @@ class PersonService:
 
         # 2. Gather all known non-cluster person embeddings (including reference & confirmed embeddings)
         all_emb_rows = self.database.get_all_person_embeddings()
-        known_embs: Dict[int, List[np.ndarray]] = {}
+        known_embs: Dict[int, List[Tuple[np.ndarray, float]]] = {}
         for r in all_emb_rows:
             if not r.get("is_cluster") and r.get("embedding"):
                 try:
@@ -465,7 +517,9 @@ class PersonService:
                         pid = r["person_id"]
                         if target_person_id is not None and pid != target_person_id:
                             continue
-                        known_embs.setdefault(pid, []).append(vec / n)
+                        weight = float(r.get("reference_weight") or 1.0)
+                        weight = min(1.0, max(0.05, weight))
+                        known_embs.setdefault(pid, []).append((vec / n, weight))
                 except Exception:
                     pass
 
@@ -475,7 +529,8 @@ class PersonService:
         # 3. Query candidate face detections: unassigned (person_id IS NULL) or in clusters (is_cluster = 1)
         with self.database.connection() as conn:
             cand_rows = conn.execute("""
-                SELECT fd.id, fd.file_id, fd.embedding, fd.person_id, p.is_cluster
+                SELECT fd.id, fd.file_id, fd.embedding, fd.person_id, fd.confidence,
+                       fd.face_quality, p.is_cluster
                 FROM face_detections fd
                 LEFT JOIN persons p ON fd.person_id = p.id
                 WHERE fd.embedding IS NOT NULL
@@ -483,6 +538,7 @@ class PersonService:
             """).fetchall()
 
         auto_linked_count = 0
+        affected_file_ids: set[int] = set()
         for cand in cand_rows:
             try:
                 c_vec = np.frombuffer(cand["embedding"], dtype=np.float32).copy()
@@ -496,7 +552,11 @@ class PersonService:
                 second_sim = -1.0
 
                 for pid, ref_vecs in known_embs.items():
-                    sim = max(float(np.dot(c_norm_vec, rv)) for rv in ref_vecs)
+                    max_weight = max(weight for _, weight in ref_vecs)
+                    sim = max(
+                        float(np.dot(c_norm_vec, reference_vec)) * (0.90 + 0.10 * weight / max_weight)
+                        for reference_vec, weight in ref_vecs
+                    )
                     if sim > best_sim:
                         second_sim = best_sim
                         best_sim = sim
@@ -528,7 +588,9 @@ class PersonService:
                         source_file_id=cand["file_id"],
                         is_reference=False,
                     )
-                    known_embs[best_pid].append(c_norm_vec)
+                    candidate_weight = float(cand["confidence"] or 1.0) * float(cand["face_quality"] or 1.0)
+                    known_embs[best_pid].append((c_norm_vec, min(1.0, max(0.05, candidate_weight))))
+                    affected_file_ids.add(int(cand["file_id"]))
                     auto_linked_count += 1
             except Exception as e:
                 logger.debug("Error auto-linking face #%s: %s", cand["id"], e)
@@ -545,6 +607,7 @@ class PersonService:
                 conn.execute("DELETE FROM person_file_links WHERE person_id = ?", (ec["id"],))
                 conn.execute("DELETE FROM persons WHERE id = ?", (ec["id"],))
 
+        self._notify_file_identity_updates(affected_file_ids)
         return auto_linked_count
 
     def cluster_unassigned_faces(
@@ -566,25 +629,39 @@ class PersonService:
             return 0
 
         # Extract embeddings
-        det_data: List[Tuple[int, int, np.ndarray]] = []
+        det_data: List[Tuple[int, int, np.ndarray, float]] = []
         for d in unassigned:
             if not d.get("embedding"):
                 continue
             arr = np.frombuffer(d["embedding"], dtype=np.float32).copy()
             norm = np.linalg.norm(arr)
             if norm > 1e-6:
-                det_data.append((d["id"], d["file_id"], arr / norm))
+                detection_confidence = float(d.get("confidence") or 1.0)
+                sharpness_score = float(d.get("face_quality") or 1.0)
+                weight = min(1.0, max(0.05, detection_confidence * sharpness_score))
+                det_data.append((d["id"], d["file_id"], arr / norm, weight))
 
         if len(det_data) < min_cluster_size:
             return 0
 
-        # Build adjacency graph for connected components
+        # Build a confidence/sharpness weighted mutual-kNN graph. Mutual edges
+        # prevent a single weak bridge from joining otherwise separate people.
         n = len(det_data)
+        embeddings = np.vstack([item[2] for item in det_data]).astype(np.float32)
+        pair_scores = embeddings @ embeddings.T
+        np.fill_diagonal(pair_scores, -1.0)
+        weights = np.asarray([item[3] for item in det_data], dtype=np.float32)
+        pair_weights = np.sqrt(np.outer(weights, weights))
+        weighted_scores = pair_scores * (0.90 + 0.10 * pair_weights)
+        knn_size = min(5, n - 1)
+        top_neighbors = np.argpartition(-weighted_scores, kth=knn_size - 1, axis=1)[:, :knn_size]
+        neighbor_sets = [set(int(value) for value in row) for row in top_neighbors]
         adj: List[List[int]] = [[] for _ in range(n)]
         for i in range(n):
             for j in range(i + 1, n):
-                sim = float(np.dot(det_data[i][2], det_data[j][2]))
-                if sim >= similarity_threshold:
+                sim = float(weighted_scores[i, j])
+                mutual = j in neighbor_sets[i] and i in neighbor_sets[j]
+                if mutual and sim >= similarity_threshold:
                     adj[i].append(j)
                     adj[j].append(i)
 
@@ -619,7 +696,7 @@ class PersonService:
                 )
 
                 for member_idx in component:
-                    m_det_id, m_file_id, m_vec = det_data[member_idx]
+                    m_det_id, m_file_id, m_vec, _m_weight = det_data[member_idx]
                     self.database.assign_face_detection_to_person(
                         detection_id=m_det_id,
                         person_id=cluster_pid,
@@ -633,6 +710,7 @@ class PersonService:
                     )
 
                 new_clusters_count += 1
+                self._notify_file_identity_updates({det_data[idx][1] for idx in component})
 
         return new_clusters_count
 
@@ -884,6 +962,7 @@ class PersonService:
         )
 
         self.propagate_and_link_known_persons(person_id)
+        self._notify_person_identity_updates({person_id})
 
         return {
             "status": "created",
@@ -971,6 +1050,8 @@ class PersonService:
 
         if person and not person.get("is_cluster"):
             self.propagate_and_link_known_persons(pid)
+
+        self._notify_person_identity_updates({pid})
 
         return {
             "status": "confirmed",
@@ -1067,6 +1148,7 @@ class PersonService:
                 )
             self.database.assign_face_detection_to_person(detection_id, person_id, match_confidence=1.0)
             self.propagate_and_link_known_persons(person_id)
+            self._notify_person_identity_updates({person_id})
             return {"status": "added", "person_id": person_id, "detection_id": detection_id}
 
         if photo_path:

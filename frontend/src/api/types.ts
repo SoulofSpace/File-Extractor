@@ -63,6 +63,16 @@ export interface SearchResultItem {
   document_type?: string;
   capture_date?: string;
   date_source?: string;
+  page_number?: number;
+}
+
+export type EmbeddingEngineMode = 'HYBRID_MAX_PRECISION' | 'GEMMA_PURE' | 'LEGACY';
+
+export interface EngineModeSettings {
+  mode: EmbeddingEngineMode;
+  matryoshka_dimension: 512 | 768;
+  available_modes: EmbeddingEngineMode[];
+  reindex_recommended?: boolean;
 }
 
 export interface QueryPlanInfo {

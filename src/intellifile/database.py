@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -9,6 +10,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
 from .models import DiscoveredFile
+
+logger = logging.getLogger(__name__)
 
 CATEGORY_EXTS = {
     "Document": (
@@ -36,7 +39,12 @@ class Database:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._sensitive_content_encoder = None
         self.initialize()
+
+    def set_sensitive_content_encoder(self, encoder) -> None:
+        """Register a session-key-backed encoder for later protected rescans."""
+        self._sensitive_content_encoder = encoder
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -94,6 +102,7 @@ class Database:
             self._migrate_v2(conn)
             self._migrate_v3(conn)
             self._migrate_v4(conn)
+            self._migrate_v5(conn)
 
     def _migrate_v2(self, conn: sqlite3.Connection) -> None:
         """Applies non-destructive V2 migrations for vector embeddings, pages, jobs, and history."""
@@ -368,6 +377,81 @@ class Database:
             """
         )
 
+    def _migrate_v5(self, conn: sqlite3.Connection) -> None:
+        """Add chunk retrieval, dual lexical indexes, and tiered ingestion jobs."""
+        file_cols = {row["name"] for row in conn.execute("PRAGMA table_info(files)").fetchall()}
+        if "encrypted_content_status" not in file_cols:
+            conn.execute("ALTER TABLE files ADD COLUMN encrypted_content_status TEXT")
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS file_chunks (
+                chunk_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+                chunk_index INTEGER NOT NULL,
+                page_number INTEGER DEFAULT 1,
+                timestamp_sec REAL DEFAULT NULL,
+                bbox_json TEXT DEFAULT NULL,
+                chunk_text TEXT NOT NULL,
+                gemma_pure_f32 BLOB,
+                gemma_hybrid_f32 BLOB,
+                gemma_hybrid_int8_256 BLOB,
+                UNIQUE(file_id, chunk_index)
+            );
+            CREATE INDEX IF NOT EXISTS idx_file_chunks_file ON file_chunks(file_id, chunk_index);
+
+            CREATE TABLE IF NOT EXISTS indexing_jobs (
+                job_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_id INTEGER REFERENCES files(id) ON DELETE CASCADE,
+                file_path TEXT NOT NULL,
+                tier INTEGER NOT NULL CHECK (tier BETWEEN 0 AND 2),
+                status TEXT NOT NULL DEFAULT 'pending',
+                retry_count INTEGER NOT NULL DEFAULT 0,
+                error_message TEXT,
+                updated_at TEXT NOT NULL,
+                UNIQUE(file_path, tier)
+            );
+            CREATE INDEX IF NOT EXISTS idx_indexing_jobs_status_tier ON indexing_jobs(status, tier, job_id);
+            """
+        )
+
+        # FTS5 trigram is available in current SQLite builds, but optional on some
+        # embedded/older builds. Keep the application usable if that tokenizer is absent.
+        conn.execute(
+            """CREATE VIRTUAL TABLE IF NOT EXISTS files_fts_semantic USING fts5(
+                file_id UNINDEXED, filename, content,
+                tokenize='porter unicode61 remove_diacritics 2'
+            )"""
+        )
+        try:
+            conn.execute(
+                """CREATE VIRTUAL TABLE IF NOT EXISTS files_fts_trigram USING fts5(
+                    file_id UNINDEXED, filename, content, tokenize='trigram'
+                )"""
+            )
+        except sqlite3.OperationalError as exc:
+            logger.warning("SQLite trigram FTS5 tokenizer unavailable: %s", exc)
+
+        # Backfill the new lexical tables without changing the existing file_search index.
+        for row in conn.execute("SELECT id, filename, extracted_text, ocr_text FROM files").fetchall():
+            content = "\n".join((row["extracted_text"] or "", row["ocr_text"] or "")).strip()
+            self._replace_dual_fts(conn, int(row["id"]), row["filename"], content)
+        conn.execute("PRAGMA user_version = 5")
+
+    @staticmethod
+    def _replace_dual_fts(conn: sqlite3.Connection, file_id: int, filename: str, content: str) -> None:
+        """Keep the semantic and typo/code FTS tables in sync with one file row."""
+        for table in ("files_fts_semantic", "files_fts_trigram"):
+            try:
+                conn.execute(f"DELETE FROM {table} WHERE file_id = ?", (str(file_id),))
+                conn.execute(
+                    f"INSERT INTO {table}(file_id, filename, content) VALUES (?, ?, ?)",
+                    (str(file_id), filename or "", content or ""),
+                )
+            except sqlite3.OperationalError:
+                # Only the trigram table may be unavailable on older SQLite builds.
+                if table == "files_fts_semantic":
+                    raise
+
 
     @staticmethod
     def now() -> str:
@@ -477,6 +561,11 @@ class Database:
                         "INSERT INTO file_search(file_id, filename, content) VALUES (?, ?, '')",
                         (str(file_id), item.path.name),
                     )
+                text_row = conn.execute(
+                    "SELECT extracted_text, ocr_text FROM files WHERE id = ?", (file_id,)
+                ).fetchone()
+                content = "\n".join(((text_row["extracted_text"] or ""), (text_row["ocr_text"] or ""))).strip()
+                self._replace_dual_fts(conn, file_id, item.path.name, content)
             return file_id
 
     def mark_file_indexed(self, path: Path | str) -> None:
@@ -493,26 +582,77 @@ class Database:
                 (message[:500], folder_id, str(path)),
             )
 
-    def store_file_text(self, path: Path, extracted_text: str = "", ocr_text: str = "") -> None:
+    def store_file_text(
+        self,
+        path: Path,
+        extracted_text: str = "",
+        ocr_text: str = "",
+        force_plain: bool = False,
+    ) -> None:
         with self.connection() as conn:
-            row = conn.execute("SELECT id, filename FROM files WHERE path = ?", (str(path),)).fetchone()
+            row = conn.execute("SELECT id, filename, privacy_state FROM files WHERE path = ?", (str(path),)).fetchone()
             if row is None:
                 return
+            protected = (not force_plain) and str(row["privacy_state"] or "NORMAL").upper() in ("PROTECTED", "HIDDEN")
+            if protected:
+                if not self._sensitive_content_encoder:
+                    raise RuntimeError("Protected content cannot be stored without an active encryption provider")
+                extracted_text, ocr_text = self._sensitive_content_encoder(
+                    int(row["id"]), extracted_text or "", ocr_text or ""
+                )
             conn.execute(
                 """
                 UPDATE files
-                SET extracted_text = ?, ocr_text = ?, indexing_status = 'indexed', error_message = NULL
+                SET extracted_text = ?, ocr_text = ?,
+                    encrypted_content_status = ?,
+                    indexing_status = 'indexed', error_message = NULL
                 WHERE id = ?
                 """,
-                (extracted_text, ocr_text, row["id"]),
+                (extracted_text, ocr_text, "ENCRYPTED" if protected else None, row["id"]),
             )
             # Combine both digital text and OCR text for full-text search
-            combined_content = (extracted_text + "\n" + ocr_text).strip()
+            combined_content = "" if protected else (extracted_text + "\n" + ocr_text).strip()
             conn.execute("DELETE FROM file_search WHERE file_id = ?", (str(row["id"]),))
             conn.execute(
                 "INSERT INTO file_search(file_id, filename, content) VALUES (?, ?, ?)",
                 (str(row["id"]), row["filename"], combined_content),
             )
+            self._replace_dual_fts(conn, int(row["id"]), row["filename"], combined_content)
+
+    def store_encrypted_file_text(self, file_id: int, extracted_text: str, ocr_text: str) -> None:
+        """Persist encrypted content and remove its plaintext from every FTS index."""
+        with self.connection() as conn:
+            row = conn.execute("SELECT filename FROM files WHERE id = ?", (int(file_id),)).fetchone()
+            if row is None:
+                return
+            conn.execute(
+                "UPDATE files SET extracted_text = ?, ocr_text = ? WHERE id = ?",
+                (extracted_text, ocr_text, int(file_id)),
+            )
+            conn.execute("UPDATE files SET encrypted_content_status = 'ENCRYPTED' WHERE id = ?", (int(file_id),))
+            conn.execute("DELETE FROM file_search WHERE file_id = ?", (str(file_id),))
+            conn.execute(
+                "INSERT INTO file_search(file_id, filename, content) VALUES (?, ?, '')",
+                (str(file_id), row["filename"]),
+            )
+            self._replace_dual_fts(conn, int(file_id), row["filename"], "")
+
+    def mark_file_text_pending_encryption(self, file_id: int) -> None:
+        """Drop plaintext OCR/extracted text until the privacy key can encrypt it."""
+        with self.connection() as conn:
+            row = conn.execute("SELECT filename FROM files WHERE id = ?", (int(file_id),)).fetchone()
+            if row is None:
+                return
+            conn.execute(
+                "UPDATE files SET extracted_text = '', ocr_text = '', encrypted_content_status = 'PENDING' WHERE id = ?",
+                (int(file_id),),
+            )
+            conn.execute("DELETE FROM file_search WHERE file_id = ?", (str(file_id),))
+            conn.execute(
+                "INSERT INTO file_search(file_id, filename, content) VALUES (?, ?, '')",
+                (str(file_id), row["filename"]),
+            )
+            self._replace_dual_fts(conn, int(file_id), row["filename"], "")
 
     def store_extracted_text(self, path: Path, text: str) -> None:
         self.store_file_text(path, extracted_text=text, ocr_text="")
@@ -560,6 +700,44 @@ class Database:
 
             rows = conn.execute(sql, params).fetchall()
             return [dict(r) for r in rows]
+
+    def dual_fts_search(self, query: str, limit: int = 60, category: str | None = None) -> list[dict]:
+        """Search semantic and trigram FTS indexes, merging duplicate file hits."""
+        query = (query or "").strip()
+        if not query:
+            return []
+        # FTS query syntax is quoted to prevent punctuation and operators from
+        # changing the expression. Semantic uses token prefixes; trigram searches
+        # a phrase so identifiers such as snake_case and invoice codes are retained.
+        semantic_tokens = [p for p in re.sub(r"[^\w\s]", " ", query).split() if p]
+        semantic_match = " ".join(f'"{p.replace(chr(34), chr(34) + chr(34))}"*' for p in semantic_tokens)
+        trigram_match = '"' + query.replace('"', '""') + '"'
+        found: dict[int, dict] = {}
+        with self.connection() as conn:
+            for table, match in (("files_fts_semantic", semantic_match), ("files_fts_trigram", trigram_match)):
+                if not match:
+                    continue
+                try:
+                    rows = conn.execute(
+                        f"""SELECT files.*, bm25({table}) AS rank,
+                                   snippet({table}, 2, '<b>', '</b>', '…', 18) AS snippet
+                            FROM {table} JOIN files ON CAST({table}.file_id AS INTEGER) = files.id
+                            WHERE {table} MATCH ? ORDER BY rank LIMIT ?""",
+                        (match, limit),
+                    ).fetchall()
+                except sqlite3.OperationalError:
+                    continue
+                for row in rows:
+                    item = dict(row)
+                    fid = int(item["id"])
+                    if fid not in found or float(item.get("rank") or 0) < float(found[fid].get("rank") or 0):
+                        found[fid] = item
+            if category and category.upper() != "ALL":
+                exts = CATEGORY_EXTS.get(category.capitalize())
+                if exts:
+                    normalized_exts = {ext.lower() for ext in exts}
+                    found = {fid: row for fid, row in found.items() if str(row.get("extension", "")).lower() in normalized_exts}
+        return sorted(found.values(), key=lambda item: float(item.get("rank") or 0.0))[:limit]
 
     def get_recent_files(self, category: str | None = None, limit: int = 30) -> list[dict]:
         with self.connection() as conn:
@@ -796,6 +974,42 @@ class Database:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def upsert_file_chunks(self, file_id: int, chunks: list[dict]) -> None:
+        """Persist hierarchical text chunks and optional Gemma vector payloads."""
+        if not chunks:
+            with self.connection() as conn:
+                conn.execute("DELETE FROM file_chunks WHERE file_id = ?", (file_id,))
+            return
+        with self.connection() as conn:
+            conn.execute("DELETE FROM file_chunks WHERE file_id = ?", (file_id,))
+            conn.executemany(
+                """INSERT INTO file_chunks(
+                       file_id, chunk_index, page_number, timestamp_sec, bbox_json,
+                       chunk_text, gemma_pure_f32, gemma_hybrid_f32, gemma_hybrid_int8_256
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                [
+                    (
+                        file_id,
+                        int(chunk.get("chunk_index", index)),
+                        int(chunk.get("page_number", 1) or 1),
+                        chunk.get("timestamp_sec"),
+                        chunk.get("bbox_json"),
+                        str(chunk.get("chunk_text", "")),
+                        chunk.get("gemma_pure_f32"),
+                        chunk.get("gemma_hybrid_f32"),
+                        chunk.get("gemma_hybrid_int8_256"),
+                    )
+                    for index, chunk in enumerate(chunks)
+                ],
+            )
+
+    def get_file_chunks(self, file_id: int) -> list[dict]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM file_chunks WHERE file_id = ? ORDER BY chunk_index", (file_id,)
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     # ── Crash-Resumable Indexing Checkpoints ─────────────────────────
     def upsert_index_job(
         self,
@@ -825,6 +1039,49 @@ class Database:
                 "SELECT * FROM index_jobs WHERE status IN ('pending', 'in_progress') ORDER BY id ASC"
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def enqueue_ingestion_job(self, file_path: str, tier: int, status: str = "pending") -> int:
+        """Insert/update one of the three durable ingestion stages for a file."""
+        tier = int(tier)
+        if tier not in (0, 1, 2):
+            raise ValueError("Ingestion tier must be 0, 1, or 2")
+        normalized_path = str(Path(file_path).resolve())
+        with self.connection() as conn:
+            file_row = conn.execute("SELECT id FROM files WHERE path = ?", (normalized_path,)).fetchone()
+            file_id = int(file_row["id"]) if file_row else None
+            conn.execute(
+                """INSERT INTO indexing_jobs(file_id, file_path, tier, status, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(file_path, tier) DO UPDATE SET
+                     file_id = excluded.file_id, status = excluded.status,
+                     error_message = NULL, updated_at = excluded.updated_at""",
+                (file_id, normalized_path, tier, status, self.now()),
+            )
+            row = conn.execute(
+                "SELECT job_id FROM indexing_jobs WHERE file_path = ? AND tier = ?",
+                (normalized_path, tier),
+            ).fetchone()
+            return int(row["job_id"])
+
+    def get_pending_ingestion_jobs(self, tier: int | None = None, limit: int = 100) -> list[dict]:
+        sql = "SELECT * FROM indexing_jobs WHERE status IN ('pending', 'in_progress')"
+        params: list[object] = []
+        if tier is not None:
+            sql += " AND tier = ?"
+            params.append(int(tier))
+        sql += " ORDER BY tier ASC, job_id ASC LIMIT ?"
+        params.append(int(limit))
+        with self.connection() as conn:
+            return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+    def update_ingestion_job(self, job_id: int, status: str, error: str | None = None) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """UPDATE indexing_jobs SET status = ?, error_message = ?,
+                   retry_count = retry_count + CASE WHEN ? = 'failed' THEN 1 ELSE 0 END,
+                   updated_at = ? WHERE job_id = ?""",
+                (status, error[:500] if error else None, status, self.now(), int(job_id)),
+            )
 
     # ── Media & Video Metadata ───────────────────────────────────────
     def store_media_metadata(
@@ -1571,7 +1828,12 @@ class Database:
         with self.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT pe.*, p.name, p.is_cluster
+                SELECT pe.*, p.name, p.is_cluster,
+                       COALESCE((
+                           SELECT MAX(COALESCE(fd.confidence, 1.0) * COALESCE(fd.face_quality, 1.0))
+                           FROM face_detections fd
+                           WHERE fd.file_id = pe.source_file_id AND fd.person_id = pe.person_id
+                       ), 1.0) AS reference_weight
                 FROM person_embeddings pe
                 JOIN persons p ON pe.person_id = p.id
                 """

@@ -25,7 +25,12 @@ from .compositional_evaluator import CompositionalEvaluator
 from .query_planner import QueryPlan, QueryPlanner, ACRONYM_MAP, ASSIGNMENT_REGEX, COMPOUND_PAIRS, CONVERSATIONAL_FILLERS, decompose_compositional_query
 from .reranker import CandidateReranker
 from .vision_search import search_images_with_clip
-from .universal_query_planner import UniversalQueryPlanner, UniversalSearchPlan
+from .universal_query_planner import (
+    QueryIntentType,
+    UniversalQueryPlanner,
+    UniversalSearchPlan,
+    offline_indic_to_english,
+)
 from .person_service import PersonService
 from .sarvam_service import SarvamService
 from .privacy_engine import PrivacyEngine
@@ -42,6 +47,42 @@ CATEGORY_EXTS_MAP = {
     "archive": {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz"},
     "archives": {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz"},
 }
+
+RRF_K = 60
+
+
+def _adaptive_rrf_scores(candidates: Dict[str, Dict[str, Any]], intent: QueryIntentType) -> Dict[str, float]:
+    """Fuse the available retrieval channel rankings with intent-specific weights."""
+    channel_weights = {
+        QueryIntentType.VISUAL_COMPOSITIONAL: {"clip_score": 1.3, "vlm_score": 1.4, "sem_score": 0.7, "bm25_score": 0.5, "person_score": 0.6},
+        QueryIntentType.DOCUMENT_IDENTITY: {"bm25_score": 1.3, "ocr_score": 1.4, "metadata_score": 1.1, "sem_score": 0.6, "file_score": 0.5},
+        QueryIntentType.PERSON_CENTRIC: {"person_score": 1.5, "clip_score": 1.0, "sem_score": 0.8, "metadata_score": 0.5},
+        QueryIntentType.EXACT_LEXICAL_OR_CODE: {"bm25_score": 1.4, "file_score": 1.2, "ocr_score": 0.8, "sem_score": 0.3},
+        QueryIntentType.GENERAL_SEMANTIC: {"sem_score": 1.3, "bm25_score": 1.0, "clip_score": 0.6, "metadata_score": 0.5},
+    }.get(intent, {})
+    if not channel_weights or not candidates:
+        return {path: 0.0 for path in candidates}
+
+    totals = {path: 0.0 for path in candidates}
+    max_total = sum(weight / (RRF_K + 1) for weight in channel_weights.values())
+    for field, weight in channel_weights.items():
+        ranked = sorted(
+            ((path, float(entry.get(field, 0.0) or 0.0)) for path, entry in candidates.items()),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+        rank = 0
+        previous_score = None
+        for path, value in ranked:
+            if value <= 0:
+                continue
+            if previous_score is None or value != previous_score:
+                rank += 1
+                previous_score = value
+            totals[path] += weight / (RRF_K + rank)
+    if max_total <= 0:
+        return totals
+    return {path: value / max_total for path, value in totals.items()}
 
 
 class AIAgent:
@@ -73,6 +114,63 @@ class AIAgent:
         self.person_service = person_service
         self.sarvam_service = sarvam_service
         self.privacy_engine = privacy_engine or (PrivacyEngine(database) if database else None)
+
+        if self.embedding_provider is not None and self.vector_store is not None:
+            refresh_setup = getattr(self.embedding_provider, "set_person_identity_refresh", None)
+            payload_builder = getattr(self.embedding_provider, "build_hybrid_payload", None)
+            if callable(refresh_setup) and callable(payload_builder):
+                def load_person_context(file_id: int) -> str | dict:
+                    record = self.database.get_file_by_id(file_id) or {}
+                    people = self.database.get_file_persons(file_id) if hasattr(self.database, "get_file_persons") else []
+                    person_names = [str(person.get("name", "")) for person in people]
+                    sensitivity = str(record.get("sensitivity_class") or "").upper()
+                    descriptor_map = {
+                        "ID_DOCUMENT": "personal identity card, my id card, government issued photo ID proof",
+                        "BANKING_FINANCE": "bank statement, account statement, personal banking document",
+                        "CONFIDENTIAL": "confidential private document",
+                    }
+                    descriptors = [descriptor_map[sensitivity]] if sensitivity in descriptor_map else []
+                    visual_attributes: List[str] = []
+                    if hasattr(self.database, "get_document_understanding"):
+                        understanding = self.database.get_document_understanding(file_id) or {}
+                        for key in ("objects", "visual_concepts", "colors", "activities", "relationships"):
+                            value = understanding.get(key)
+                            if isinstance(value, str):
+                                try:
+                                    import json
+                                    decoded = json.loads(value)
+                                    value = decoded if isinstance(decoded, list) else [decoded]
+                                except Exception:
+                                    value = [value]
+                            if isinstance(value, list):
+                                visual_attributes.extend(str(item) for item in value if item)
+                    text = "\n".join((str(record.get("filename") or ""), str(record.get("extracted_text") or ""), str(record.get("ocr_text") or "")))
+                    context = payload_builder(
+                        text=text,
+                        person_names=person_names,
+                        sensitivity_descriptors=descriptors,
+                        visual_attributes=visual_attributes,
+                    )
+                    path = str(record.get("path") or "")
+                    extension = str(record.get("extension") or Path(path).suffix).lower()
+                    if extension in CATEGORY_EXTS_MAP["image"] and path:
+                        return {"text": context, "image": path}
+                    return context
+
+                def write_person_vectors(file_ids: List[int], vectors: np.ndarray) -> None:
+                    self.vector_store.add_vectors(
+                        entity_type="file",
+                        entity_ids=file_ids,
+                        vectors=vectors,
+                        model_name=getattr(self.embedding_provider, "storage_model_name", self.embedding_provider.model_name),
+                        model_version=self.embedding_provider.model_version,
+                    )
+
+                refresh_setup(load_person_context, write_person_vectors)
+                if self.person_service is not None and hasattr(self.person_service, "set_identity_update_callback"):
+                    self.person_service.set_identity_update_callback(
+                        self.embedding_provider.on_person_identity_updated
+                    )
 
     def parse_query(self, query: str) -> QueryPlan:
         """Parse raw query into structured QueryPlan using QueryPlanner."""
@@ -114,6 +212,9 @@ class AIAgent:
                 logger.warning("Sarvam translation error: %s. Using original query.", e)
                 working_query = query
 
+        if not was_translated:
+            working_query = offline_indic_to_english(working_query)
+
         self.last_original_query = original_query
         self.last_translated_query = working_query
         self.last_was_translated = was_translated
@@ -143,8 +244,16 @@ class AIAgent:
 
         def get_or_create(path_str: str, file_dict: dict) -> Dict[str, Any]:
             if path_str not in candidates:
+                normalized_record = dict(file_dict)
+                if is_authenticated and self.privacy_engine and str(normalized_record.get("privacy_state", "")).upper() in ("PROTECTED", "HIDDEN"):
+                    try:
+                        normalized_record = self.privacy_engine.decrypt_file_record(
+                            normalized_record, is_authenticated=True
+                        )
+                    except Exception:
+                        logger.debug("Protected text could not be decrypted for file %s", path_str, exc_info=True)
                 candidates[path_str] = {
-                    "record": dict(file_dict),
+                    "record": normalized_record,
                     "file_score": 0.0,
                     "bm25_score": 0.0,
                     "ocr_score": 0.0,
@@ -166,6 +275,7 @@ class AIAgent:
                     "contradiction_penalty": 0.0,
                     "reasons": [],
                     "snippet": file_dict.get("snippet", ""),
+                    "page_number": file_dict.get("page_number"),
                 }
             return candidates[path_str]
 
@@ -260,6 +370,13 @@ class AIAgent:
             category=fts_cat,
             limit=limit,
         )
+        if hasattr(self.database, "dual_fts_search"):
+            try:
+                fts_hits = list(fts_hits) + self.database.dual_fts_search(
+                    plan.cleaned_query, category=fts_cat, limit=limit
+                )
+            except Exception:
+                logger.debug("Dual FTS search skipped", exc_info=True)
         for r in fts_hits:
             p_str = str(r.get("path", ""))
             if not p_str:
@@ -274,6 +391,23 @@ class AIAgent:
             if r.get("snippet"):
                 entry["snippet"] = r["snippet"]
             entry["reasons"].append("Lexical FTS match")
+
+        if is_authenticated and self.privacy_engine and hasattr(self.privacy_engine, "search_protected_files"):
+            try:
+                protected_query_tokens = [token.lower() for token in re.findall(r"[\w]+", plan.cleaned_query) if len(token) > 1]
+                for protected in self.privacy_engine.search_protected_files(plan.cleaned_query, limit=limit):
+                    p_str = str(protected.get("path", ""))
+                    if not p_str:
+                        continue
+                    entry = get_or_create(p_str, protected)
+                    protected_score = float(protected.get("privacy_text_score") or 0.0)
+                    entry["bm25_score"] = max(entry["bm25_score"], protected_score)
+                    if any(token in str(protected.get("ocr_text") or "").lower() for token in protected_query_tokens):
+                        entry["ocr_score"] = max(entry["ocr_score"], protected_score)
+                    entry["snippet"] = protected.get("snippet") or entry["snippet"]
+                    entry["reasons"].append("Authenticated protected text match")
+            except Exception:
+                logger.debug("Protected content search skipped", exc_info=True)
 
         # ── Branch 3: Exact Terms & Acronym Expansion ─────────────────
         if plan.search_terms:
@@ -330,7 +464,7 @@ class AIAgent:
                 q_vec = self.embedding_provider.embed_text(plan.cleaned_query)
                 v_matches = self.vector_store.query_nearest(
                     q_vec,
-                    model_name=self.embedding_provider.model_name,
+                    model_name=getattr(self.embedding_provider, "storage_model_name", self.embedding_provider.model_name),
                     k=limit,
                     threshold=0.25,
                 )
@@ -341,6 +475,25 @@ class AIAgent:
                         entry = get_or_create(p_str, file_rec)
                         entry["sem_score"] = max(entry["sem_score"], float(vm.similarity))
                         entry["reasons"].append(f"Semantic similarity ({vm.similarity:.2f})")
+                if hasattr(self.vector_store, "query_chunks"):
+                    mode = getattr(getattr(self.embedding_provider, "mode", None), "value", "LEGACY")
+                    if mode not in ("HYBRID_MAX_PRECISION", "GEMMA_PURE"):
+                        mode = None
+                else:
+                    mode = None
+                if mode:
+                    chunk_matches = self.vector_store.query_chunks(
+                        q_vec, mode=mode, candidate_count=200, k=limit, threshold=0.25
+                    )
+                    for vm in chunk_matches:
+                        file_rec = self.database.get_file_by_id(vm.entity_id) if hasattr(self.database, "get_file_by_id") else None
+                        if file_rec:
+                            p_str = str(file_rec.get("path", ""))
+                            entry = get_or_create(p_str, file_rec)
+                            entry["sem_score"] = max(entry["sem_score"], float(vm.similarity))
+                            entry["page_number"] = vm.metadata.get("page_number")
+                            entry["snippet"] = vm.metadata.get("snippet") or entry["snippet"]
+                            entry["reasons"].append(f"Chunk semantic match on page {entry['page_number']}")
             except Exception:
                 pass
 
@@ -420,6 +573,9 @@ class AIAgent:
             w_clip, w_bm25, w_sem, w_file = 0.60, 0.15, 0.10, 0.15
         else:
             w_clip, w_bm25, w_sem, w_file = 0.15, 0.35, 0.25, 0.25
+
+        intent_type = v4_plan.intent_type if v4_plan else QueryIntentType.GENERAL_SEMANTIC
+        rrf_scores = _adaptive_rrf_scores(candidates, intent_type)
 
         final_results: list[dict] = []
         for p_str, entry in candidates.items():
@@ -501,6 +657,10 @@ class AIAgent:
             if cat_s > 0.0:
                 score = min(1.0, score * 1.25)
 
+            # RRF contributes a stable, channel-diverse ranking signal while the
+            # established V4 score remains the dominant, explainable component.
+            score = 0.80 * score + 0.20 * rrf_scores.get(p_str, 0.0)
+
             score = max(0.0, min(1.0, score))
 
             # Deduplicate reasons
@@ -535,6 +695,7 @@ class AIAgent:
                 contradiction_penalty=round(contra, 3),
                 explanation=" · ".join(unique_reasons[:3]) if unique_reasons else "Matching file content",
                 snippet=entry["snippet"],
+                page_number=entry.get("page_number"),
             )
 
             rec["rank"] = -score  # Negative so sort ascending puts highest score first
@@ -542,6 +703,8 @@ class AIAgent:
             rec["ai_badge"] = evidence.formatted_badge()
             rec["ai_explanation"] = evidence.explanation
             rec["snippet"] = evidence.snippet
+            if evidence.page_number is not None:
+                rec["page_number"] = evidence.page_number
             rec["match_evidence"] = evidence.debug_dict()
             rec["match_evidence"]["filename"] = entry["file_score"]
             rec["match_evidence"]["lexical"] = entry["bm25_score"]
@@ -564,8 +727,17 @@ class AIAgent:
         # Deterministic sorting: primary sort by rank (negative score), secondary tie-breaker by path
         final_results.sort(key=lambda x: (float(x.get("rank", 0.0)), str(x.get("path", ""))))
 
-        # Optional second-stage reranking on top candidates
-        if rerank and self.reranker is not None:
+        # Invoke the local VLM only when a compositional visual query has an
+        # ambiguous top pair. CandidateReranker performs the existing Top-5 check.
+        margin = (
+            float(final_results[0].get("relevance_score", 0.0))
+            - float(final_results[1].get("relevance_score", 0.0))
+            if len(final_results) > 1 else 1.0
+        )
+        should_vlm_rerank = (
+            intent_type is QueryIntentType.VISUAL_COMPOSITIONAL and margin < 0.06
+        )
+        if should_vlm_rerank and self.reranker is not None:
             final_results = self.reranker.rerank(query, final_results, top_k=min(5, len(final_results)))
 
         # ── V4 Privacy Access Scope & Result Sanitization (Requirements 30 & 31) ──

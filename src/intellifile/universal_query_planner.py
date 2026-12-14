@@ -15,6 +15,7 @@ import calendar
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from enum import Enum
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
@@ -78,6 +79,50 @@ FILE_TYPE_KEYWORDS: Dict[str, List[str]] = {
 }
 
 
+class QueryIntentType(str, Enum):
+    VISUAL_COMPOSITIONAL = "VISUAL_COMPOSITIONAL"
+    DOCUMENT_IDENTITY = "DOCUMENT_IDENTITY"
+    PERSON_CENTRIC = "PERSON_CENTRIC"
+    EXACT_LEXICAL_OR_CODE = "EXACT_LEXICAL_OR_CODE"
+    GENERAL_SEMANTIC = "GENERAL_SEMANTIC"
+
+
+# Small offline query lexicon for common Hindi, Tamil, and Telugu search words.
+# It translates intent words while preserving unknown tokens and likely names.
+OFFLINE_INDIC_LEXICON: Dict[str, str] = {
+    "फोटो": "photo", "तस्वीर": "photo", "तस्वीरें": "photos", "दस्तावेज़": "document",
+    "पहचान": "identity", "कार्ड": "card", "बैंक": "bank", "खाता": "account",
+    "बयान": "statement", "पासपोर्ट": "passport", "मेरा": "my", "मेरी": "my",
+    "कहाँ": "where", "दिखाओ": "show", "ढूंढो": "find",
+    "புகைப்படம்": "photo", "படம்": "picture", "படங்கள்": "pictures", "ஆவணம்": "document",
+    "அடையாளம்": "identity", "அட்டை": "card", "வங்கி": "bank", "கணக்கு": "account",
+    "அறிக்கை": "statement", "கடவுச்சீட்டு": "passport", "என்": "my", "காட்டு": "show",
+    "ఫోటో": "photo", "చిత్రం": "picture", "చిత్రాలు": "pictures", "పత్రం": "document",
+    "గుర్తింపు": "identity", "కార్డు": "card", "బ్యాంకు": "bank", "ఖాతా": "account",
+    "ప్రకటన": "statement", "పాస్‌పోర్ట్": "passport", "నా": "my", "చూపించు": "show",
+    "photo": "photo", "photos": "photos", "tasveer": "photo", "tasveerein": "photos",
+    "kagaz": "document", "dastavez": "document", "pehchan": "identity", "pahchan": "identity",
+    "card": "card", "bank": "bank", "khata": "account", "statement": "statement",
+    "passport": "passport", "kaatu": "show", "kaami": "show", "dhoondo": "find",
+}
+
+
+def offline_indic_to_english(query: str) -> str:
+    """Expand recognized Indic words without dropping names or unknown terms."""
+    def replace_word(match: re.Match[str]) -> str:
+        token = match.group(0)
+        translated = OFFLINE_INDIC_LEXICON.get(token.lower())
+        # Preserve title-cased romanized tokens such as Amma/Nanna: they may be
+        # enrolled person names and should remain available to identity matching.
+        if translated and not (token[:1].isupper() and token[1:].islower()):
+            return translated
+        return token
+
+    # Substitute words in place so apostrophes, code punctuation, and spacing
+    # survive the offline fallback (for example, "Rahul's photos" stays intact).
+    return re.sub(r"\w+", replace_word, query or "", flags=re.UNICODE)
+
+
 @dataclass
 class UniversalDateConstraint:
     start_iso: Optional[str] = None
@@ -138,6 +183,7 @@ class UniversalSearchPlan:
     raw_query: str
     cleaned_query: str
     intent: str = "search"                                # "search", "browse", "filter"
+    intent_type: QueryIntentType = QueryIntentType.GENERAL_SEMANTIC
     persons: List[str] = field(default_factory=list)      # Resolved person names
     person_ids: List[int] = field(default_factory=list)   # Resolved person IDs in DB
     entities: List[str] = field(default_factory=list)     # Named entities (places, orgs, events)
@@ -188,6 +234,7 @@ class UniversalSearchPlan:
     def to_dict(self) -> Dict[str, Any]:
         return {
             "intent": self.intent,
+            "intent_type": self.intent_type.value,
             "raw_query": self.raw_query,
             "cleaned_query": self.cleaned_query,
             "original_query": self.original_query,
@@ -240,8 +287,9 @@ class UniversalQueryPlanner:
         return plan
 
     def parse(self, raw_query: str, current_year: int = 2026) -> UniversalSearchPlan:
-        query = (raw_query or "").strip()
-        if not query:
+        source_query = (raw_query or "").strip()
+        query = offline_indic_to_english(source_query)
+        if not source_query:
             return UniversalSearchPlan(raw_query="", cleaned_query="")
 
         # 1. Clean conversational prefixes and suffixes
@@ -276,6 +324,7 @@ class UniversalQueryPlanner:
         )
 
         is_person = len(persons) > 0 or len(person_ids) > 0
+        intent_type = self._classify_intent(query, persons, categories, doc_types, is_visual)
 
         # Build explanation
         exp_parts = []
@@ -291,9 +340,10 @@ class UniversalQueryPlanner:
             exp_parts.append(f"Keywords: {', '.join(keywords[:3])}")
 
         return UniversalSearchPlan(
-            raw_query=query,
+            raw_query=source_query,
             cleaned_query=cleaned,
             intent="search",
+            intent_type=intent_type,
             persons=persons,
             person_ids=person_ids,
             date_constraint=date_constraint,
@@ -308,6 +358,29 @@ class UniversalQueryPlanner:
             is_privacy_sensitive=any(c in ["Banking & Finance", "IDs & Documents"] for c in categories),
             explanation=" · ".join(exp_parts) if exp_parts else "Universal retrieval query",
         )
+
+    @staticmethod
+    def _classify_intent(
+        query: str,
+        persons: List[str],
+        categories: List[str],
+        doc_types: List[str],
+        is_visual: bool,
+    ) -> QueryIntentType:
+        low = query.lower()
+        if re.search(r"\b(def|class|function|const|let|var)\s+[\w$]+|[\w]+(?:_[\w]+)+|\b(?:inv|invoice)[-_ ]?\d", low):
+            return QueryIntentType.EXACT_LEXICAL_OR_CODE
+        if any(token in low for token in ("pan card", "passport", "voter id", "aadhaar", "aadhar", "identity card", "id card", "bank statement")):
+            return QueryIntentType.DOCUMENT_IDENTITY
+        if doc_types or any(c in ("IDs & Documents", "Banking & Finance") for c in categories):
+            return QueryIntentType.DOCUMENT_IDENTITY
+        if any(token in low for token in ("wearing", "shirt", "dress", "jacket", "blue shirt", "red dress", "with a", "holding", "standing beside")):
+            return QueryIntentType.VISUAL_COMPOSITIONAL
+        if persons or re.search(r"\b(?:photos?|pictures?|images?)\s+of\s+\S+|\b(?:person|people)\s+named\b", low):
+            return QueryIntentType.PERSON_CENTRIC
+        if is_visual:
+            return QueryIntentType.VISUAL_COMPOSITIONAL
+        return QueryIntentType.GENERAL_SEMANTIC
 
     def _clean_fillers(self, text: str) -> str:
         s = text

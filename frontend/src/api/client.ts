@@ -15,6 +15,8 @@ import {
   StorageAnalytics,
   FaceReviewItem,
   FileFaceDetection,
+  EngineModeSettings,
+  EmbeddingEngineMode,
 } from './types';
 
 const API_BASE = typeof window !== 'undefined' && window.location?.origin && window.location.origin.startsWith('http')
@@ -22,6 +24,25 @@ const API_BASE = typeof window !== 'undefined' && window.location?.origin && win
   : 'http://127.0.0.1:8765';
 
 export const apiClient = {
+  async getEngineMode(): Promise<EngineModeSettings> {
+    const res = await fetch(`${API_BASE}/api/settings/engine-mode`);
+    if (!res.ok) throw new Error(`Get engine mode failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async setEngineMode(mode: EmbeddingEngineMode, matryoshkaDimension: 512 | 768): Promise<EngineModeSettings> {
+    const res = await fetch(`${API_BASE}/api/settings/engine-mode`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, matryoshka_dimension: matryoshkaDimension }),
+    });
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      throw new Error(detail.detail || `Set engine mode failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
   async getStatus(): Promise<SystemStatus> {
     const res = await fetch(`${API_BASE}/api/status`);
     if (!res.ok) throw new Error(`Status failed: ${res.statusText}`);

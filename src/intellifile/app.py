@@ -267,7 +267,12 @@ class MainWindow(QMainWindow):
         self._current_scanning_folder = str(path)
         folder_name = Path(path).name or str(path)
         self._status_bar.set_indexing(folder_name)
-        self._scan_worker = ScanWorker(path, self._db)
+        self._scan_worker = ScanWorker(
+            path,
+            self._db,
+            embedding_provider=self._embedding_provider,
+            vector_store=self._vector_store,
+        )
         self._scan_worker.progress.connect(self._on_scan_progress)
         self._scan_worker.completed.connect(self._on_scan_completed)
         self._scan_worker.failed.connect(self._on_scan_failed)

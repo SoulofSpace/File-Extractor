@@ -22,6 +22,15 @@ except ImportError:
     PIL_AVAILABLE = False
 
 try:
+    import cv2
+    import numpy as np
+    OPENCV_AVAILABLE = True
+except ImportError:
+    cv2 = None
+    np = None
+    OPENCV_AVAILABLE = False
+
+try:
     import pytesseract
     PYTESSERACT_AVAILABLE = True
 except ImportError:
@@ -85,14 +94,37 @@ def preprocess_image(image: Image.Image) -> Image.Image:
         scale = max(1.5, min(3.0, 1200 / max(w, h)))
         image = image.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
 
-    # Convert to grayscale
+    # Convert to grayscale before geometry and contrast correction.
     gray = image.convert("L")
+    if OPENCV_AVAILABLE and cv2 is not None and np is not None:
+        pixels = np.asarray(gray)
+        try:
+            # Use the text foreground's minimum-area rectangle to estimate a
+            # small scanner/camera skew. Avoid large rotations that usually mean
+            # the document is intentionally portrait or landscape.
+            binary = cv2.threshold(
+                pixels, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU
+            )[1]
+            points = cv2.findNonZero(binary)
+            if points is not None and len(points) >= 20:
+                angle = float(cv2.minAreaRect(points)[-1])
+                angle = -(90.0 + angle) if angle < -45.0 else -angle
+                if 0.15 < abs(angle) <= 15.0:
+                    height, width = pixels.shape[:2]
+                    matrix = cv2.getRotationMatrix2D((width / 2.0, height / 2.0), angle, 1.0)
+                    pixels = cv2.warpAffine(
+                        pixels, matrix, (width, height), flags=cv2.INTER_CUBIC,
+                        borderMode=cv2.BORDER_CONSTANT, borderValue=255,
+                    )
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+            return Image.fromarray(clahe.apply(pixels))
+        except Exception:
+            # Retain a safe Pillow fallback if OpenCV cannot process an unusual
+            # image format or a degenerate foreground mask.
+            pass
 
-    # Enhance contrast
     enhancer = ImageEnhance.Contrast(gray)
-    enhanced = enhancer.enhance(1.8)
-
-    return enhanced
+    return enhancer.enhance(1.8)
 
 
 def ocr_image(image_path: Path | str, timeout_seconds: int = 15) -> str:
