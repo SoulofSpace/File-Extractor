@@ -301,3 +301,86 @@ export interface FileFaceDetection {
   suggested_similarity?: number | null;
 }
 
+// Local Authentication Portal
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  display_name: string;
+  email: string;
+  role: 'admin' | 'member' | string;
+  created_at: string;
+  last_login_at?: string | null;
+}
+
+export interface AuthStatus {
+  has_users: boolean;
+  user_count: number;
+  authenticated: boolean;
+  user: AuthUser | null;
+}
+
+// Secure Sharing Vault
+
+export interface VaultItem {
+  id: number;
+  vault_uid: string;
+  user_id?: number | null;
+  owner_username: string;
+  filename: string;
+  extension: string;
+  mime_type: string;
+  size_bytes: number;
+  encrypted_size: number;
+  note: string;
+  created_at: string;
+  last_accessed_at?: string | null;
+  download_count: number;
+}
+
+export interface VaultEncryptResult {
+  item: VaultItem;
+  decryption_key: string;
+  download_url: string;
+  instructions: string[];
+}
+
+// Privacy, Permissions & Audit
+
+export interface PrivacySection {
+  icon: string;
+  title: string;
+  body: string;
+}
+
+export interface PrivacyPermission {
+  key: string;
+  label: string;
+  description: string;
+  icon: string;
+  required: boolean;
+  default: boolean;
+  granted: boolean;
+}
+
+export interface PrivacyPolicy {
+  version: string;
+  updated_at: string;
+  title: string;
+  sections: PrivacySection[];
+  permissions: PrivacyPermission[];
+  accepted: boolean;
+  accepted_at?: string | null;
+  security: Record<string, string>;
+}
+
+export interface PrivacyAuditEvent {
+  id: number;
+  user_id?: number | null;
+  actor_username: string;
+  action: string;
+  target: string;
+  detail: string;
+  created_at: string;
+}
+

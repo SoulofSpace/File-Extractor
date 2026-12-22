@@ -17,6 +17,12 @@ import {
   FileFaceDetection,
   EngineModeSettings,
   EmbeddingEngineMode,
+  AuthStatus,
+  AuthUser,
+  PrivacyPolicy,
+  PrivacyAuditEvent,
+  VaultItem,
+  VaultEncryptResult,
 } from './types';
 
 const API_BASE = typeof window !== 'undefined' && window.location?.origin && window.location.origin.startsWith('http')
@@ -529,6 +535,236 @@ export const apiClient = {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || `Add reference photo failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  // Local Authentication Portal API
+
+  async getAuthStatus(token?: string | null): Promise<AuthStatus> {
+    const res = await fetch(`${API_BASE}/api/auth/status`, {
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) throw new Error(`Auth status failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async register(
+    username: string,
+    password: string,
+    displayName?: string,
+    email?: string
+  ): Promise<{ status: string; user: AuthUser; token: string }> {
+    const res = await fetch(`${API_BASE}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username,
+        password,
+        display_name: displayName || undefined,
+        email: email || undefined,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Registration failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async login(username: string, password: string): Promise<{ status: string; user: AuthUser; token: string }> {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Login failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async logout(token?: string | null): Promise<{ status: string }> {
+    const res = await fetch(`${API_BASE}/api/auth/logout`, {
+      method: 'POST',
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) throw new Error(`Logout failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+    token?: string | null
+  ): Promise<{ status: string; message: string }> {
+    const res = await fetch(`${API_BASE}/api/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-Auth-Token': token } : {}),
+      },
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Change password failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  // Privacy, Permissions & Audit
+
+  async getPrivacyPolicy(token?: string | null): Promise<PrivacyPolicy> {
+    const res = await fetch(`${API_BASE}/api/privacy/policy`, {
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Privacy policy failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async acceptPrivacy(
+    policyVersion: string,
+    permissions: Record<string, boolean>,
+    token?: string | null
+  ): Promise<PrivacyPolicy> {
+    const res = await fetch(`${API_BASE}/api/privacy/accept`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-Auth-Token': token } : {}),
+      },
+      body: JSON.stringify({ policy_version: policyVersion, permissions }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Could not save privacy preferences: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async getPrivacyAudit(limit = 50, token?: string | null): Promise<PrivacyAuditEvent[]> {
+    const res = await fetch(`${API_BASE}/api/privacy/audit?limit=${limit}`, {
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Audit trail failed: ${res.statusText}`);
+    }
+    const data = await res.json();
+    return data.events || [];
+  },
+
+  // Secure Sharing Vault API
+
+  async getVaultItems(token?: string | null): Promise<VaultItem[]> {
+    const res = await fetch(`${API_BASE}/api/vault/list`, {
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `List vault failed: ${res.statusText}`);
+    }
+    const data = await res.json();
+    return data.items || [];
+  },
+
+  async encryptToVault(
+    file: File,
+    password: string,
+    note?: string,
+    token?: string | null
+  ): Promise<VaultEncryptResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('password', password);
+    if (note) form.append('note', note);
+    const res = await fetch(`${API_BASE}/api/vault/encrypt`, {
+      method: 'POST',
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+      body: form,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Encryption failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async downloadVaultBlob(vaultUid: string, token?: string | null): Promise<{ blob: Blob; filename: string }> {
+    const res = await fetch(`${API_BASE}/api/vault/${encodeURIComponent(vaultUid)}/download`, {
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Download failed: ${res.statusText}`);
+    }
+    const blob = await res.blob();
+    const encoded = res.headers.get('X-Filename');
+    const filename = encoded ? decodeURIComponent(encoded) : `${vaultUid}.html`;
+    return { blob, filename };
+  },
+
+  async verifyVaultKey(
+    decryptionKey: string,
+    opts: { vaultUid?: string; file?: File | null },
+    token?: string | null
+  ): Promise<{ verified: boolean; vault_uid: string; filename: string }> {
+    const form = new FormData();
+    form.append('decryption_key', decryptionKey);
+    if (opts.vaultUid) form.append('vault_uid', opts.vaultUid);
+    if (opts.file) form.append('file', opts.file, opts.file.name);
+    const res = await fetch(`${API_BASE}/api/vault/verify-key`, {
+      method: 'POST',
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+      body: form,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Key verification failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async decryptVault(
+    decryptionKey: string,
+    password: string,
+    opts: { vaultUid?: string; file?: File | null },
+    token?: string | null
+  ): Promise<{ blob: Blob; filename: string; mimeType: string }> {
+    const form = new FormData();
+    form.append('decryption_key', decryptionKey);
+    form.append('password', password);
+    if (opts.vaultUid) form.append('vault_uid', opts.vaultUid);
+    if (opts.file) form.append('file', opts.file, opts.file.name);
+    const res = await fetch(`${API_BASE}/api/vault/decrypt`, {
+      method: 'POST',
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+      body: form,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Decryption failed: ${res.statusText}`);
+    }
+    const blob = await res.blob();
+    const encoded = res.headers.get('X-Filename');
+    const filename = encoded ? decodeURIComponent(encoded) : 'decrypted_file.bin';
+    const mimeType = res.headers.get('Content-Type') || 'application/octet-stream';
+    return { blob, filename, mimeType };
+  },
+
+  async deleteVaultItem(vaultUid: string, token?: string | null): Promise<{ status: string }> {
+    const res = await fetch(`${API_BASE}/api/vault/${encodeURIComponent(vaultUid)}`, {
+      method: 'DELETE',
+      headers: token ? { 'X-Auth-Token': token } : undefined,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Delete failed: ${res.statusText}`);
     }
     return res.json();
   },

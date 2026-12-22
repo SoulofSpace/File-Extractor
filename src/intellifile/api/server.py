@@ -21,9 +21,10 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Body, BackgroundTasks, Response
+from fastapi import FastAPI, HTTPException, Query, Body, BackgroundTasks, Response, Header, Form
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
+from urllib.parse import quote
 
 # Ensure src in sys.path
 _src = Path(__file__).resolve().parent.parent.parent
@@ -42,6 +43,9 @@ from intellifile.person_service import PersonService
 from intellifile.sarvam_service import SarvamService
 from intellifile.privacy_engine import PrivacyEngine
 from intellifile.universal_query_planner import UniversalQueryPlanner
+from intellifile.auth_service import AuthService
+from intellifile.privacy_service import PrivacyService
+from intellifile.vault_service import VaultService, VaultError
 from fastapi import UploadFile, File
 from PIL import Image, ImageFilter
 
@@ -107,6 +111,9 @@ _person_service: Optional[PersonService] = None
 _sarvam_service: Optional[SarvamService] = None
 _privacy_engine: Optional[PrivacyEngine] = None
 _universal_planner: Optional[UniversalQueryPlanner] = None
+_auth_service: Optional[AuthService] = None
+_privacy_service: Optional[PrivacyService] = None
+_vault_service: Optional[VaultService] = None
 
 # Indexing status tracking
 _indexing_lock = threading.Lock()
@@ -148,6 +155,41 @@ def get_services():
             privacy_engine=_privacy_engine,
         )
     return _db, _agent
+
+
+def get_auth_service() -> AuthService:
+    global _auth_service
+    if _auth_service is None:
+        db, _ = get_services()
+        _auth_service = AuthService(db)
+    return _auth_service
+
+
+def get_privacy_service() -> PrivacyService:
+    global _privacy_service
+    if _privacy_service is None:
+        db, _ = get_services()
+        _privacy_service = PrivacyService(db)
+    return _privacy_service
+
+
+def get_vault_service() -> VaultService:
+    global _vault_service
+    if _vault_service is None:
+        db, _ = get_services()
+        _vault_service = VaultService(db)
+    return _vault_service
+
+
+def _resolve_user(x_auth_token: Optional[str] = None, token: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    return get_auth_service().get_user_by_token(x_auth_token or token)
+
+
+def _require_user(x_auth_token: Optional[str] = None, token: Optional[str] = None) -> Dict[str, Any]:
+    user = _resolve_user(x_auth_token, token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
+    return user
 
 
 # ── Pydantic Request & Response Models ────────────────────────────────────────
@@ -242,6 +284,28 @@ class CreatePersonFromDetectionRequest(BaseModel):
 class AddReferencePhotoRequest(BaseModel):
     photo_path: Optional[str] = None
     detection_id: Optional[int] = None
+
+
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+    display_name: Optional[str] = None
+    email: Optional[str] = None
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class PrivacyAcceptRequest(BaseModel):
+    policy_version: str
+    permissions: Optional[Dict[str, bool]] = None
 
 
 # ── Health & System Status Endpoints ──────────────────────────────────────────
@@ -1542,6 +1606,267 @@ def update_file_privacy(file_id: int, req: UpdateFilePrivacyRequest):
             raise HTTPException(status_code=503, detail=f"Could not decrypt file content: {exc}") from exc
     db.update_file_privacy(file_id=file_id, privacy_state=new_state, manual=True)
     return {"status": "updated", "file_id": file_id, "privacy_state": new_state}
+
+
+# ── Local Authentication Portal (Login / Register / Sessions) ────────────────
+
+@app.get("/api/auth/status")
+def auth_status(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    auth = get_auth_service()
+    user = auth.get_user_by_token(x_auth_token or token)
+    return {
+        "has_users": auth.has_users(),
+        "user_count": auth.user_count(),
+        "authenticated": bool(user),
+        "user": user,
+    }
+
+
+@app.post("/api/auth/register")
+def auth_register(req: RegisterRequest):
+    auth = get_auth_service()
+    user, err = auth.register(
+        username=req.username,
+        password=req.password,
+        display_name=req.display_name,
+        email=req.email,
+    )
+    if err or not user:
+        raise HTTPException(status_code=400, detail=err or "Registration failed.")
+    _, auth_token, login_err = auth.login(req.username, req.password)
+    if login_err or not auth_token:
+        raise HTTPException(status_code=400, detail=login_err or "Account created, but sign-in failed.")
+    return {"status": "registered", "user": user, "token": auth_token}
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest):
+    auth = get_auth_service()
+    user, auth_token, err = auth.login(req.username, req.password)
+    if err or not user or not auth_token:
+        raise HTTPException(status_code=401, detail=err or "Invalid credentials.")
+    return {"status": "authenticated", "user": user, "token": auth_token}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    get_auth_service().logout(x_auth_token or token)
+    return {"status": "logged_out"}
+
+
+@app.get("/api/auth/me")
+def auth_me(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    return {"user": user}
+
+
+@app.get("/api/auth/users")
+def auth_users(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    _require_user(x_auth_token, token)
+    users = get_auth_service().list_users()
+    return {"users": users, "total": len(users)}
+
+
+@app.post("/api/auth/change-password")
+def auth_change_password(
+    req: ChangePasswordRequest,
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    ok, msg = get_auth_service().change_password(user["id"], req.current_password, req.new_password)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"status": "updated", "message": msg}
+
+
+# ── Privacy, Permissions & Audit Trail ────────────────────────────────────────
+
+@app.get("/api/privacy/policy")
+def privacy_policy(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    return get_privacy_service().get_policy(user)
+
+
+@app.post("/api/privacy/accept")
+def privacy_accept(
+    req: PrivacyAcceptRequest,
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    try:
+        return get_privacy_service().accept_policy(user, req.policy_version, req.permissions)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/privacy/audit")
+def privacy_audit(
+    limit: int = 50,
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    events = get_privacy_service().list_audit(user, limit=limit)
+    return {"events": events, "total": len(events)}
+
+
+@app.get("/api/privacy/storage")
+def privacy_storage(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    return get_privacy_service().storage_usage(user)
+
+
+# ── Secure Sharing Vault (Encrypt / Decrypt with Two-Step Verification) ───────
+
+@app.post("/api/vault/encrypt")
+async def vault_encrypt(
+    file: UploadFile = File(...),
+    password: str = Form(...),
+    note: Optional[str] = Form(default=None),
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    data = await file.read()
+    try:
+        result = get_vault_service().encrypt_file(
+            filename=file.filename or "file.bin",
+            data=data,
+            password=password,
+            note=note,
+            user=user,
+        )
+        get_privacy_service().log_action(
+            user, "vault.encrypt", target=result["item"]["vault_uid"], detail=file.filename or "file"
+        )
+        return result
+    except VaultError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Encryption failed: {exc}")
+
+
+@app.get("/api/vault/list")
+def vault_list(
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    items = get_vault_service().list_items(user)
+    return {"items": items, "total": len(items)}
+
+
+@app.get("/api/vault/{vault_uid}/download")
+def vault_download(
+    vault_uid: str,
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    try:
+        download_name, blob = get_vault_service().get_blob(vault_uid)
+    except VaultError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    get_privacy_service().log_action(user, "vault.download", target=vault_uid, detail=download_name)
+    return Response(
+        content=blob,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(download_name)}",
+            "X-Filename": quote(download_name),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.post("/api/vault/verify-key")
+async def vault_verify_key(
+    decryption_key: str = Form(...),
+    vault_uid: Optional[str] = Form(default=None),
+    file: Optional[UploadFile] = File(default=None),
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    _require_user(x_auth_token, token)
+    blob = await file.read() if file is not None else None
+    if blob is not None and not blob:
+        blob = None
+    try:
+        return get_vault_service().verify_key(decryption_key, vault_uid=vault_uid, blob=blob)
+    except VaultError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/vault/decrypt")
+async def vault_decrypt(
+    decryption_key: str = Form(...),
+    password: str = Form(...),
+    vault_uid: Optional[str] = Form(default=None),
+    file: Optional[UploadFile] = File(default=None),
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    blob = await file.read() if file is not None else None
+    if blob is not None and not blob:
+        blob = None
+    try:
+        filename, mime_type, plaintext, _header = get_vault_service().decrypt(
+            decryption_key=decryption_key,
+            password=password,
+            vault_uid=vault_uid,
+            blob=blob,
+        )
+    except VaultError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Decryption failed: {exc}")
+    get_privacy_service().log_action(user, "vault.decrypt", target=vault_uid or filename, detail=filename)
+    return Response(
+        content=plaintext,
+        media_type=mime_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
+            "X-Filename": quote(filename),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.delete("/api/vault/{vault_uid}")
+def vault_delete(
+    vault_uid: str,
+    token: Optional[str] = None,
+    x_auth_token: Optional[str] = Header(default=None, alias="X-Auth-Token"),
+):
+    user = _require_user(x_auth_token, token)
+    try:
+        get_vault_service().delete_item(vault_uid, user)
+    except VaultError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    get_privacy_service().log_action(user, "vault.delete", target=vault_uid)
+    return {"status": "deleted", "vault_uid": vault_uid}
 
 
 # ── Mount Built Frontend SPA (if present) ────────────────────────────────────

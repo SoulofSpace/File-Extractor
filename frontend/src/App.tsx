@@ -11,6 +11,7 @@ import {
   IndexingStatus,
   PrivacyStatus,
   StorageAnalytics,
+  AuthUser,
 } from './api/types';
 import { PreviewDrawer } from './components/preview/PreviewDrawer';
 import { FolderManager } from './components/indexing/FolderManager';
@@ -21,6 +22,12 @@ import { PersonsView } from './components/persons/PersonsView';
 import { PasswordModal } from './components/common/PasswordModal';
 import { CursorTrailOverlay } from './components/common/CursorTrailOverlay';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { LoginPortal } from './components/auth/LoginPortal';
+import { PrivacyOnboarding } from './components/security/PrivacyOnboarding';
+import { VaultView } from './components/vault/VaultView';
+import { CommandPalette, CommandItem } from './components/common/CommandPalette';
+import { KeyboardShortcuts } from './components/common/KeyboardShortcuts';
+import { QuickDock } from './components/common/QuickDock';
 import { Icon3D, IconSquare, greetingNow, type Icon3DName } from './components/common/Icon3D';
 import { pickFolder } from './lib/pickers';
 import { SceneBackground } from './components/background/SceneBackground';
@@ -43,11 +50,20 @@ import {
   Settings,
   Unlock,
   Users,
+  KeyRound,
+  LogOut,
   X,
   type LucideIcon,
 } from 'lucide-react';
 
-type ViewMode = 'files' | 'gallery' | 'analysis' | 'folders' | 'history' | 'persons';
+type ViewMode = 'files' | 'gallery' | 'analysis' | 'folders' | 'history' | 'persons' | 'vault';
+
+const isEditableTarget = (target: EventTarget | null) => {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName?.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+};
 
 export const App: React.FC = () => {
   // DOM Refs
@@ -61,6 +77,18 @@ export const App: React.FC = () => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showAddFolderModal, setShowAddFolderModal] = useState(false);
   const [historyTab, setHistoryTab] = useState<'history' | 'saved'>('history');
+
+  // Local Authentication Portal State
+  const [authToken, setAuthToken] = useState<string | null>(() =>
+    localStorage.getItem('file_xtractor_auth_token')
+  );
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [hasUsers, setHasUsers] = useState(true);
+  const [userCount, setUserCount] = useState(0);
+  const [securityGateReady, setSecurityGateReady] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   // V4 Persons & Privacy State
   const [personsCount, setPersonsCount] = useState(0);
@@ -133,6 +161,64 @@ export const App: React.FC = () => {
     const timeout = window.setTimeout(() => setNotice(''), 2400);
     return () => clearTimeout(timeout);
   }, [notice]);
+
+  // 2.5. Validate local auth session on boot
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .getAuthStatus(authToken)
+      .then((st) => {
+        if (cancelled) return;
+        setHasUsers(st.has_users);
+        setUserCount(st.user_count);
+        if (st.authenticated && st.user) {
+          setAuthUser(st.user);
+          setSecurityGateReady(false);
+        } else {
+          setAuthUser(null);
+          if (authToken) {
+            localStorage.removeItem('file_xtractor_auth_token');
+            setAuthToken(null);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthUser(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAuthenticated = (user: AuthUser, token: string) => {
+    setAuthUser(user);
+    setAuthToken(token);
+    setSecurityGateReady(false);
+    localStorage.setItem('file_xtractor_auth_token', token);
+    setNotice(`Welcome, ${user.display_name || user.username}`);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiClient.logout(authToken);
+    } catch {}
+    setAuthUser(null);
+    setAuthToken(null);
+    setSecurityGateReady(false);
+    localStorage.removeItem('file_xtractor_auth_token');
+    sessionStorage.removeItem('file_xtractor_privacy_token');
+    setPrivacyToken(null);
+    setView('files');
+    setSelectedFile(null);
+    setCommandPaletteOpen(false);
+    setShortcutsOpen(false);
+  };
 
   // 3. Load Initial System & Backend Data
   const refreshSystemData = useCallback(async () => {
@@ -242,6 +328,52 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedFile, showSettingsModal, showAddFolderModal, showPasswordModal]);
+
+  // 4.5. Command palette & shortcut sheet shortcuts
+  useEffect(() => {
+    if (!authUser || !securityGateReady) return;
+
+    const handleShortcutKeys = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((v) => !v);
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        if (privacyToken) {
+          handleLockPrivacy();
+        } else {
+          setPasswordModalMode(privacyStatus.is_configured ? 'verify' : 'setup');
+          setShowPasswordModal(true);
+        }
+        return;
+      }
+
+      if (e.key === '?' && !isEditableTarget(e.target) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (commandPaletteOpen) setCommandPaletteOpen(false);
+        if (shortcutsOpen) setShortcutsOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleShortcutKeys);
+    return () => window.removeEventListener('keydown', handleShortcutKeys);
+  }, [
+    authUser,
+    securityGateReady,
+    privacyToken,
+    privacyStatus.is_configured,
+    commandPaletteOpen,
+    shortcutsOpen,
+    handleLockPrivacy,
+  ]);
 
   // 5. Execute Backend Search
   const executeSearch = useCallback(
@@ -567,6 +699,120 @@ export const App: React.FC = () => {
     }
   };
 
+  // Command palette search handler
+  const handleCommandSearch = (queryText: string) => {
+    const trimmed = queryText.trim();
+    if (!trimmed) return;
+    setSearchQuery(trimmed);
+    if (view !== 'files') setView('files');
+    executeSearch(trimmed, activeCategory, selectedFormats, privacyToken);
+  };
+
+  // Command palette items (navigation, actions, vault, privacy)
+  const commandItems: CommandItem[] = [
+    {
+      id: 'nav-files',
+      label: 'Go to My Files',
+      category: 'Navigate',
+      keywords: 'home library all files',
+      icon: <FigmaIcon name="folder" size={15} />,
+      run: () => {
+        setView('files');
+        handleClearSearch();
+      },
+    },
+    {
+      id: 'nav-gallery',
+      label: 'Go to Gallery',
+      category: 'Navigate',
+      keywords: 'images photos pictures',
+      icon: <FigmaIcon name="gallery" size={15} />,
+      run: () => {
+        setView('gallery');
+        handleClearSearch();
+      },
+    },
+    {
+      id: 'nav-persons',
+      label: 'Go to People',
+      category: 'Navigate',
+      keywords: 'persons faces identities',
+      icon: <FigmaIcon name="person" size={15} />,
+      run: () => setView('persons'),
+    },
+    {
+      id: 'nav-vault',
+      label: 'Go to Secure Vault',
+      category: 'Navigate',
+      keywords: 'encrypt decrypt share keys vault',
+      icon: <FigmaIcon name="key" size={15} />,
+      run: () => setView('vault'),
+    },
+    {
+      id: 'nav-analysis',
+      label: 'Go to Storage',
+      category: 'Navigate',
+      keywords: 'storage analytics capacity dashboard',
+      icon: <FigmaIcon name="analysis" size={15} />,
+      run: () => setView('analysis'),
+    },
+    {
+      id: 'nav-folders',
+      label: 'Go to Folders',
+      category: 'Navigate',
+      keywords: 'indexing libraries scan',
+      icon: <FigmaIcon name="archive" size={15} />,
+      run: () => setView('folders'),
+    },
+    {
+      id: 'nav-history',
+      label: 'Go to History',
+      category: 'Navigate',
+      keywords: 'searches saved recent',
+      icon: <FigmaIcon name="clock" size={15} />,
+      run: () => setView('history'),
+    },
+    {
+      id: 'action-add-folder',
+      label: 'Add a folder to index',
+      category: 'Actions',
+      keywords: 'index watch library folder',
+      icon: <FigmaIcon name="plus" size={15} />,
+      run: () => setShowAddFolderModal(true),
+    },
+    {
+      id: 'action-privacy',
+      label: privacyToken ? 'Lock protected files' : 'Unlock protected files',
+      category: 'Actions',
+      keywords: 'lock unlock protected privacy secure',
+      icon: <FigmaIcon name={privacyToken ? 'unlock' : 'lock'} size={15} />,
+      run: () => {
+        if (privacyToken) {
+          handleLockPrivacy();
+        } else {
+          setPasswordModalMode(privacyStatus.is_configured ? 'verify' : 'setup');
+          setShowPasswordModal(true);
+        }
+      },
+    },
+    {
+      id: 'action-settings',
+      label: 'Open Settings',
+      category: 'Actions',
+      keywords: 'preferences theme animation',
+      icon: <FigmaIcon name="settings" size={15} />,
+      run: () => setShowSettingsModal(true),
+    },
+    {
+      id: 'action-logout',
+      label: 'Sign out',
+      category: 'Account',
+      keywords: 'logout lock session account',
+      icon: <FigmaIcon name="logout" size={15} />,
+      run: () => handleLogout(),
+    },
+  ];
+
   // Total counts
   const totalFilesCount = systemStatus?.total_files || recentFiles.length;
   const imageCount =
@@ -581,11 +827,13 @@ export const App: React.FC = () => {
     analysis: { title: 'Storage', line: 'What is taking up space, and where.', icon: 'target-black' },
     folders: { title: 'Folders', line: 'The folders i-file watches and indexes.', icon: 'notebook-white' },
     history: { title: 'History', line: 'Your past and saved searches.', icon: 'clock-white' },
+    vault: { title: 'Secure Vault', line: 'Encrypt files locally and share them with a one-time key.', icon: 'target-black' },
   };
   const NAV: { id: ViewMode; label: string; icon: LucideIcon; count?: number; clear?: boolean }[] = [
     { id: 'files', label: 'My Files', icon: LayoutDashboard, count: totalFilesCount, clear: true },
     { id: 'gallery', label: 'Gallery', icon: ImageIcon, count: imageCount, clear: true },
     { id: 'persons', label: 'People', icon: Users, count: personsCount },
+    { id: 'vault', label: 'Secure Vault', icon: KeyRound },
     { id: 'analysis', label: 'Storage', icon: BarChart3 },
     { id: 'folders', label: 'Folders', icon: FolderOpen, count: folders.length },
     { id: 'history', label: 'History', icon: History, count: history.length },
@@ -595,6 +843,43 @@ export const App: React.FC = () => {
     view === 'files'
       ? `${greeting.hello} | ${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`
       : head.line;
+
+  if (!authChecked) {
+    return (
+      <ErrorBoundary>
+        <div className="auth-shell">
+          <div className="noise" />
+          <div style={{ position: 'relative', zIndex: 5, color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
+            Verifying local session...
+          </div>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <ErrorBoundary>
+        <LoginPortal
+          hasUsers={hasUsers}
+          userCount={userCount}
+          onAuthenticated={handleAuthenticated}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (!securityGateReady) {
+    return (
+      <ErrorBoundary>
+        <PrivacyOnboarding
+          user={authUser}
+          token={authToken}
+          onComplete={() => setSecurityGateReady(true)}
+        />
+      </ErrorBoundary>
+    );
+  }
 
   return (
     <ErrorBoundary>
@@ -696,6 +981,18 @@ export const App: React.FC = () => {
                 <Settings className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden />
               </span>
               <span>Settings</span>
+            </button>
+
+            <button
+              type="button"
+              className="nav-like"
+              onClick={handleLogout}
+              title={`Sign out ${authUser.display_name || authUser.username}`}
+            >
+              <span className="nav-icon">
+                <LogOut className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden />
+              </span>
+              <span>Sign out</span>
             </button>
 
             <div className="storage-copy">
@@ -1219,6 +1516,11 @@ export const App: React.FC = () => {
             </section>
           )}
 
+          {/* Secure Vault View */}
+          {view === 'vault' && (
+            <VaultView token={authToken} user={authUser} onNotice={setNotice} />
+          )}
+
           {/* History & Saved Searches View */}
           {view === 'history' && (
             <section className="library-panel">
@@ -1639,6 +1941,19 @@ export const App: React.FC = () => {
 
         {/* 8. Floating Cursor File-Tag Trail Effect */}
         <CursorTrailOverlay enabled={cursorTrailEnabled} />
+
+        {/* 8.5. Command Palette, Shortcuts & Quick Dock add-ons */}
+        <QuickDock
+          onOpenCommand={() => setCommandPaletteOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+        />
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+          items={commandItems}
+          onSubmitQuery={handleCommandSearch}
+        />
+        <KeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
         {/* 9. Figma Styled Toast Notification */}
         {notice && (

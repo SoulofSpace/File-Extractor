@@ -53,6 +53,8 @@ class Database:
         # Foreign keys are off by default in SQLite and the setting is per
         # connection: without this, none of the ON DELETE CASCADE rules run.
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        connection.execute("PRAGMA secure_delete = ON")
         try:
             yield connection
             connection.commit()
