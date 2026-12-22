@@ -21,16 +21,37 @@ import { PersonsView } from './components/persons/PersonsView';
 import { PasswordModal } from './components/common/PasswordModal';
 import { CursorTrailOverlay } from './components/common/CursorTrailOverlay';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { Icon3D, IconSquare, greetingNow, type Icon3DName } from './components/common/Icon3D';
+import { pickFolder } from './lib/pickers';
+import { SceneBackground } from './components/background/SceneBackground';
+import {
+  ArrowUpDown,
+  BarChart3,
+  ExternalLink,
+  FolderOpen,
+  LayoutGrid,
+  List,
+  Sparkles,
+  History,
+  Image as ImageIcon,
+  LayoutDashboard,
+  Lock,
+  Mic,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Unlock,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 
 type ViewMode = 'files' | 'gallery' | 'analysis' | 'folders' | 'history' | 'persons';
 
 export const App: React.FC = () => {
-  // DOM & Animation Refs
-  const shellRef = useRef<HTMLDivElement>(null);
+  // DOM Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const target = useRef({ x: 0.62, y: 0.3 });
-  const current = useRef({ x: 0.62, y: 0.3 });
-  const raf = useRef(0);
 
   // App Navigation & UI Views
   const [view, setView] = useState<ViewMode>('files');
@@ -87,7 +108,8 @@ export const App: React.FC = () => {
 
   // Settings
   const [animationEnabled, setAnimationEnabled] = useState(true);
-  const [cursorTrailEnabled, setCursorTrailEnabled] = useState(true);
+  // The Sarah look has no cursor trail: off unless turned on in Settings.
+  const [cursorTrailEnabled, setCursorTrailEnabled] = useState(false);
 
   // Storage Analytics State
   const [storageAnalytics, setStorageAnalytics] = useState<StorageAnalytics | null>(null);
@@ -104,37 +126,6 @@ export const App: React.FC = () => {
   });
   const [recentFilterMode, setRecentFilterMode] = useState<'opened' | 'indexed'>('opened');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
-
-  // 1. Mouse physics loop for interactive gradient background
-  useEffect(() => {
-    if (!animationEnabled) return;
-
-    const onPointerMove = (event: PointerEvent) => {
-      target.current = {
-        x: event.clientX / window.innerWidth,
-        y: event.clientY / window.innerHeight,
-      };
-    };
-    window.addEventListener('pointermove', onPointerMove);
-
-    const tick = () => {
-      current.current.x += (target.current.x - current.current.x) * 0.045;
-      current.current.y += (target.current.y - current.current.y) * 0.045;
-      const element = shellRef.current;
-      if (element) {
-        element.style.setProperty('--mouse-x', `${current.current.x * 100}%`);
-        element.style.setProperty('--mouse-y', `${current.current.y * 100}%`);
-        element.style.setProperty('--shift-x', `${(1 - current.current.x) * 100}%`);
-      }
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      cancelAnimationFrame(raf.current);
-    };
-  }, [animationEnabled]);
 
   // 2. Auto-dismiss Toast
   useEffect(() => {
@@ -173,6 +164,15 @@ export const App: React.FC = () => {
     }, 3000);
     return () => clearInterval(interval);
   }, [refreshSystemData]);
+
+  // When a scan finishes, reload counts and recent files so new or removed
+  // files show up without a manual refresh.
+  const wasScanningRef = useRef(false);
+  useEffect(() => {
+    const scanning = Boolean(indexingStatus?.is_scanning);
+    if (wasScanningRef.current && !scanning) refreshSystemData();
+    wasScanningRef.current = scanning;
+  }, [indexingStatus?.is_scanning, refreshSystemData]);
 
   // Load storage analytics when in analysis view
   const loadStorageAnalytics = useCallback(async () => {
@@ -491,6 +491,16 @@ export const App: React.FC = () => {
     return 'document';
   };
 
+  // The 3D icon on a file's dark tile when there is no picture to show.
+  const FILE_ICON_3D: Record<ReturnType<typeof getFileKind>, Icon3DName> = {
+    image: 'sun-black',
+    document: 'file-text-white',
+    archive: 'notebook-white',
+    video: 'play-white',
+    audio: 'play-white',
+    code: 'tools-white',
+  };
+
   const getFileFigmaIcon = (file: SearchResultItem): FigmaIconName => {
     const kind = getFileKind(file);
     if (kind === 'image') return 'image';
@@ -552,7 +562,6 @@ export const App: React.FC = () => {
       setNotice('Folder added to index library');
       setShowAddFolderModal(false);
       refreshSystemData();
-      apiClient.triggerRescan(path).catch(() => {});
     } catch (err) {
       setNotice('Failed to add folder');
     }
@@ -564,139 +573,101 @@ export const App: React.FC = () => {
     systemStatus?.category_counts?.IMAGE ||
     recentFiles.filter((f) => getFileKind(f) === 'image').length;
 
+  const greeting = greetingNow();
+  const VIEW_TITLES: Record<ViewMode, { title: string; line: string; icon: Icon3DName }> = {
+    files: { title: 'My Files', line: '', icon: 'file-text-white' },
+    gallery: { title: 'Gallery', line: 'Every picture in your indexed folders.', icon: 'sun-black' },
+    persons: { title: 'People', line: 'Faces found in your photos, grouped by person.', icon: 'boy-white' },
+    analysis: { title: 'Storage', line: 'What is taking up space, and where.', icon: 'target-black' },
+    folders: { title: 'Folders', line: 'The folders i-file watches and indexes.', icon: 'notebook-white' },
+    history: { title: 'History', line: 'Your past and saved searches.', icon: 'clock-white' },
+  };
+  const NAV: { id: ViewMode; label: string; icon: LucideIcon; count?: number; clear?: boolean }[] = [
+    { id: 'files', label: 'My Files', icon: LayoutDashboard, count: totalFilesCount, clear: true },
+    { id: 'gallery', label: 'Gallery', icon: ImageIcon, count: imageCount, clear: true },
+    { id: 'persons', label: 'People', icon: Users, count: personsCount },
+    { id: 'analysis', label: 'Storage', icon: BarChart3 },
+    { id: 'folders', label: 'Folders', icon: FolderOpen, count: folders.length },
+    { id: 'history', label: 'History', icon: History, count: history.length },
+  ];
+  const head = VIEW_TITLES[view];
+  const headLine =
+    view === 'files'
+      ? `${greeting.hello} | ${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`
+      : head.line;
+
   return (
     <ErrorBoundary>
-      <main ref={shellRef} className="app-shell select-none">
-        {/* Cursor Reactive Gradient Orbs & Noise Texture */}
-        <div className="orb orb-primary" />
-        <div className="orb orb-secondary" />
-        <div className="pointer-aura" />
-        <div className="noise" />
+      <main className="app-shell select-none">
+        {/* The slowly turning 3D files behind the page. */}
+        <SceneBackground sparse animate={animationEnabled} />
 
-        {/* 1. Left Floating Glass Sidebar */}
+        {/* 1. The dark menu */}
         <aside className="app-sidebar">
-          {/* Brand Header */}
           <div className="app-brand">
             <span className="brand-icon">
-              <FigmaIcon name="logo" size={20} />
+              <FigmaIcon name="logo" size={22} />
             </span>
-            <span className="font-brigold text-xl tracking-wide font-normal" style={{ fontFamily: "'Brigold', 'Brigold DEMO', sans-serif" }}>
-              i file
-            </span>
+            <span className="brand-name">i-file</span>
           </div>
+          <p className="sidebar-caption">Private file search</p>
 
-          {/* Quick Action Button */}
           <button
             className="new-file"
             type="button"
             onClick={() => setShowAddFolderModal(true)}
             title="Add folder to index (Ctrl+N)"
           >
-            <FigmaIcon name="plus" size={17} />
-            <span>New extraction</span>
-            <kbd>⌘ N</kbd>
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
+            <span>Add a folder</span>
+            <kbd>Ctrl N</kbd>
           </button>
 
-          {/* Primary Navigation */}
-          <nav className="primary-nav" aria-label="Workspace navigation">
-            <button
-              className={view === 'files' ? 'active' : ''}
-              type="button"
-              onClick={() => {
-                setView('files');
-                handleClearSearch();
-              }}
-            >
-              <FigmaIcon name="folder" size={17} />
-              <span>My Files</span>
-              <small>{totalFilesCount}</small>
-            </button>
+          <div className="sidebar-scroll scroll-dark">
+            <nav className="primary-nav" aria-label="Main">
+              {NAV.map((item) => {
+                const Line = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    className={view === item.id ? 'active' : ''}
+                    aria-current={view === item.id ? 'page' : undefined}
+                    type="button"
+                    onClick={() => {
+                      setView(item.id);
+                      if (item.clear) handleClearSearch();
+                    }}
+                  >
+                    <span className="nav-icon">
+                      <Line className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden />
+                    </span>
+                    <span>{item.label}</span>
+                    {item.count !== undefined && <small>{item.count}</small>}
+                  </button>
+                );
+              })}
+            </nav>
 
-            <button
-              className={view === 'gallery' ? 'active' : ''}
-              type="button"
-              onClick={() => {
-                setView('gallery');
-                handleClearSearch();
-              }}
-            >
-              <FigmaIcon name="gallery" size={17} />
-              <span>Gallery</span>
-              <small>{imageCount}</small>
-            </button>
-
-            <button
-              className={view === 'persons' ? 'active' : ''}
-              type="button"
-              onClick={() => setView('persons')}
-            >
-              <FigmaIcon name="person" size={17} />
-              <span>Persons</span>
-              <small>{personsCount}</small>
-            </button>
-
-            <button
-              className={view === 'analysis' ? 'active' : ''}
-              type="button"
-              onClick={() => setView('analysis')}
-            >
-              <FigmaIcon name="analysis" size={17} />
-              <span>Analysis</span>
-            </button>
-
-            <button
-              className={view === 'folders' ? 'active' : ''}
-              type="button"
-              onClick={() => setView('folders')}
-            >
-              <FigmaIcon name="archive" size={17} />
-              <span>Folders</span>
-              <small>{folders.length}</small>
-            </button>
-
-            <button
-              className={view === 'history' ? 'active' : ''}
-              type="button"
-              onClick={() => setView('history')}
-            >
-              <FigmaIcon name="clock" size={17} />
-              <span>History</span>
-              <small>{history.length}</small>
-            </button>
-          </nav>
-
-          {/* Recently Added Files Section */}
-          <div className="recent-files">
-            <div className="sidebar-heading">
-              <span>Recently added</span>
-              <button
-                type="button"
-                aria-label="Refresh"
-                onClick={refreshSystemData}
-                title="Refresh recently added"
-              >
-                <FigmaIcon name="more" size={15} />
-              </button>
+            {/* Recently added files */}
+            <div className="recent-files">
+              <div className="sidebar-heading">
+                <span>Recently added</span>
+                <button type="button" aria-label="Refresh" onClick={refreshSystemData} title="Refresh recently added">
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </div>
+              {recentFiles.slice(0, 5).map((file) => (
+                <button type="button" key={file.file_id} onClick={() => setSelectedFile(file)} title={file.filename}>
+                  <span className="nav-icon">
+                    <FigmaIcon name={getFileFigmaIcon(file)} size={16} />
+                  </span>
+                  <span>{file.filename}</span>
+                </button>
+              ))}
             </div>
-
-            {recentFiles.slice(0, 4).map((file) => (
-              <button
-                type="button"
-                key={file.file_id}
-                onClick={() => {
-                  setSelectedFile(file);
-                }}
-                title={file.filename}
-              >
-                <span>
-                  <FigmaIcon name={getFileFigmaIcon(file)} size={15} />
-                </span>
-                <span>{file.filename}</span>
-              </button>
-            ))}
           </div>
 
-          {/* Sidebar Footer: Privacy Status, Settings & Indexing Bar */}
+          {/* Privacy, settings and indexing */}
           <div className="sidebar-footer">
             {privacyStatus.is_configured && (
               <button
@@ -709,65 +680,79 @@ export const App: React.FC = () => {
                     setShowPasswordModal(true);
                   }
                 }}
-                className={`sidebar-privacy-btn w-full flex items-center justify-between px-3 py-2 rounded-xl mb-1 text-xs transition-colors ${
-                  privacyToken
-                    ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20 hover:bg-amber-500/20'
-                    : 'bg-white/[0.04] text-zinc-400 border border-white/[0.08] hover:text-white'
-                }`}
-                title={privacyToken ? 'Click to lock privacy mode' : 'Click to unlock protected files'}
+                className={`privacy-box ${privacyToken ? 'unlocked' : 'locked'}`}
+                title={privacyToken ? 'Click to lock protected files' : 'Click to unlock protected files'}
               >
-                <span className="flex items-center gap-2">
-                  <FigmaIcon name={privacyToken ? 'unlock' : 'lock'} size={15} />
-                  <span>{privacyToken ? 'Privacy Unlocked' : 'Privacy Locked'}</span>
+                <span className="nav-icon">
+                  {privacyToken ? <Unlock className="h-[18px] w-[18px]" aria-hidden /> : <Lock className="h-[18px] w-[18px]" aria-hidden />}
                 </span>
-                <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-black/30">
-                  {privacyToken ? 'Lock' : 'Unlock'}
-                </span>
+                <span>{privacyToken ? 'Unlocked' : 'Protected files'}</span>
+                <span className="tag">{privacyToken ? 'Lock' : 'Unlock'}</span>
               </button>
             )}
 
-            <button type="button" className="sidebar-settings-btn" onClick={() => setShowSettingsModal(true)}>
-              <FigmaIcon name="settings" size={17} />
+            <button type="button" className="nav-like" onClick={() => setShowSettingsModal(true)}>
+              <span className="nav-icon">
+                <Settings className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden />
+              </span>
               <span>Settings</span>
-              <FigmaIcon name="chevron" size={13} />
             </button>
 
             <div className="storage-copy">
-              <span>
-                {indexingStatus.is_scanning
-                  ? 'Scanning files...'
-                  : `${totalFilesCount} files indexed`}
-              </span>
-              <span>100%</span>
+              <span>{indexingStatus.is_scanning ? 'Scanning files…' : `${totalFilesCount.toLocaleString()} files indexed`}</span>
+              <span>{indexingStatus.is_scanning && indexingStatus.total_count ? `${Math.round((indexingStatus.current_count / indexingStatus.total_count) * 100)}%` : '100%'}</span>
             </div>
             <div className="storage-bar">
-              <i style={{ width: indexingStatus.is_scanning ? '80%' : '100%' }} />
+              <i
+                style={{
+                  width: indexingStatus.is_scanning
+                    ? `${indexingStatus.total_count ? Math.max(4, (indexingStatus.current_count / indexingStatus.total_count) * 100) : 40}%`
+                    : '100%',
+                }}
+              />
             </div>
           </div>
         </aside>
 
-        {/* 2. Main Workspace */}
+        {/* 2. The page */}
         <section className="workspace">
-          {/* Hero Greeting & Search Header (Visible on Files & Gallery views) */}
-          {(view === 'files' || view === 'gallery') && (
-            <>
-              {/* Rotating Starburst Greeting */}
-              <div className="hero-greeting">
-                <span className="greeting-mark" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <h1 className="font-brigold" style={{ fontFamily: "'Brigold', 'Brigold DEMO', sans-serif" }}>
-                  Hey There
-                </h1>
-              </div>
+          {/* The page title: a dark square with a 3D icon, the title, one line under it. */}
+          <header className="page-head">
+            <IconSquare name={view === 'files' ? greeting.icon : head.icon} />
+            <div>
+              <h1>{head.title}</h1>
+              {headLine && <p>{headLine}</p>}
+            </div>
+          </header>
 
-              {/* Centered Hero Search Bar */}
+          {(view === 'files' || view === 'gallery') && (
+            <div className="rise-in">
+              {/* Figures */}
+              {view === 'files' && !hasSearched && (
+                <div className="stat-grid">
+                  <button type="button" className="stat-tile" onClick={() => setView('files')}>
+                    <span>Files indexed</span>
+                    <strong className={totalFilesCount ? '' : 'zero'}>{totalFilesCount.toLocaleString()}</strong>
+                  </button>
+                  <button type="button" className="stat-tile" onClick={() => { setView('gallery'); handleClearSearch(); }}>
+                    <span>Pictures</span>
+                    <strong className={imageCount ? '' : 'zero'}>{imageCount.toLocaleString()}</strong>
+                  </button>
+                  <button type="button" className="stat-tile" onClick={() => setView('persons')}>
+                    <span>People</span>
+                    <strong className={personsCount ? '' : 'zero'}>{personsCount.toLocaleString()}</strong>
+                  </button>
+                  <button type="button" className="stat-tile" onClick={() => setView('folders')}>
+                    <span>Folders watched</span>
+                    <strong className={folders.length ? '' : 'zero'}>{folders.length}</strong>
+                  </button>
+                </div>
+              )}
+
+              {/* The search box */}
               <div className="hero-search relative" role="search">
                 <form onSubmit={handleSearchSubmit} className="search-field">
-                  <FigmaIcon name="search" size={20} />
+                  <Search className="h-5 w-5" aria-hidden />
                   <input
                     value={searchQuery}
                     onChange={(e) => {
@@ -785,67 +770,52 @@ export const App: React.FC = () => {
                         setShowSearchDropdown(false);
                       }
                     }}
-                    placeholder="Search files, text, people, dates, or metadata..."
+                    placeholder="Search files, text, people, dates…"
+                    aria-label="Search files, text, people, dates"
                     autoFocus
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={handleClearSearch}
-                      className="text-zinc-500 hover:text-white text-xs px-2"
-                      title="Clear"
+                      aria-label="Clear search"
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200"
                     >
-                      ✕
+                      <X className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={handleToggleVoiceSearch}
-                    className={`p-1.5 rounded-lg transition-all ${
-                      isRecording
-                        ? 'bg-rose-500 text-white animate-pulse'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/10'
+                    className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
+                      isRecording ? 'bg-red-500 text-white animate-pulse' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
                     }`}
-                    title={isRecording ? 'Listening... click to finish' : 'Voice Search (Sarvam Saaras)'}
+                    title={isRecording ? 'Listening… click to finish' : 'Voice search'}
+                    aria-label={isRecording ? 'Stop voice search' : 'Voice search'}
                   >
-                    <FigmaIcon name="mic" size={17} />
+                    <Mic className="h-[18px] w-[18px]" aria-hidden />
                   </button>
                 </form>
 
-                {/* Floating Recent Searches Dropdown */}
+                {/* Recent searches drop-down */}
                 {showSearchDropdown && history.filter((h) => (h.query || (h as any).query_text)?.trim()).length > 0 && !searchQuery && (
-                  <div className="absolute top-[52px] left-0 right-0 p-2 bg-zinc-900/95 border border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 animate-fadeIn">
-                    <div className="flex items-center justify-between px-3 py-1.5 text-[10px] text-zinc-400 font-semibold uppercase tracking-wider border-b border-white/[0.06] mb-1">
-                      <span className="flex items-center gap-1.5">
-                        <FigmaIcon name="clock" size={12} />
-                        <span>Recent Searches</span>
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onMouseDown={async (e) => {
-                            e.preventDefault();
-                            await apiClient.clearSearchHistory();
-                            setHistory([]);
-                            setShowSearchDropdown(false);
-                          }}
-                          className="text-[10px] text-zinc-500 hover:text-rose-400 font-normal transition-colors"
-                        >
-                          Clear
-                        </button>
-                        <button
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setShowSearchDropdown(false);
-                          }}
-                          className="text-zinc-500 hover:text-white"
-                        >
-                          ✕
-                        </button>
-                      </div>
+                  <div className="absolute left-0 right-0 top-[60px] z-50 animate-fadeIn rounded-md border border-gray-200 bg-white p-1 shadow-[0_10px_30px_-10px_rgb(24_25_26/0.25),0_2px_6px_-2px_rgb(24_25_26/0.08)]">
+                    <div className="mb-1 flex items-center justify-between px-3 pb-1.5 pt-2 text-[13px] font-semibold text-gray-500">
+                      <span>Recent searches</span>
+                      <button
+                        type="button"
+                        onMouseDown={async (e) => {
+                          e.preventDefault();
+                          await apiClient.clearSearchHistory();
+                          setHistory([]);
+                          setShowSearchDropdown(false);
+                        }}
+                        className="text-[13px] font-medium text-gray-500 transition-colors hover:text-red-600"
+                      >
+                        Clear
+                      </button>
                     </div>
-                    <div className="space-y-0.5 max-h-52 overflow-y-auto">
+                    <div className="max-h-60 overflow-y-auto">
                       {history
                         .filter((item) => (item.query || (item as any).query_text)?.trim())
                         .slice(0, 6)
@@ -861,15 +831,13 @@ export const App: React.FC = () => {
                                 setShowSearchDropdown(false);
                                 executeSearch(qText);
                               }}
-                              className="flex items-center justify-between px-3 py-2 rounded-xl text-xs text-zinc-300 hover:text-white hover:bg-white/[0.08] cursor-pointer transition-colors"
+                              className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-[15px] text-gray-800 transition-colors hover:bg-gray-50"
                             >
-                              <div className="flex items-center gap-2 truncate">
-                                <FigmaIcon name="search" size={13} />
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                <Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
                                 <span className="truncate">{qText}</span>
-                              </div>
-                              <span className="text-[10px] text-zinc-500 font-mono">
-                                {item.result_count ?? 0} results
                               </span>
+                              <span className="shrink-0 text-xs tabular-nums text-gray-500">{item.result_count ?? 0} results</span>
                             </div>
                           );
                         })}
@@ -880,46 +848,34 @@ export const App: React.FC = () => {
                 <div className="search-controls">
                   <div>
                     <button
-                      className="search-add"
-                      type="button"
-                      onClick={() => setShowAddFolderModal(true)}
-                      aria-label="Add folder"
-                      title="Add folder to library"
-                    >
-                      <FigmaIcon name="plus" size={17} />
-                    </button>
-                    <button
-                      className={`mode-chip ${!smartMode ? 'active' : ''}`}
+                      className={`chip ${!smartMode ? 'active' : ''}`}
                       type="button"
                       onClick={() => {
                         setSmartMode(false);
-                        setNotice('Standard Hybrid BM25 + SBERT search active');
+                        setNotice('Standard search on');
                       }}
                     >
                       Search
                     </button>
                     <button
-                      className={`mode-chip ${smartMode ? 'active' : ''}`}
+                      className={`chip ${smartMode ? 'active' : ''}`}
                       type="button"
                       onClick={() => {
                         setSmartMode(true);
-                        setNotice('Smart Compositional AI + Vision search active');
+                        setNotice('Smart search on: pictures and meaning');
                       }}
                     >
-                      <FigmaIcon name="sparkles" size={13} />
+                      <Sparkles className="h-4 w-4" aria-hidden />
                       Smart
                     </button>
                   </div>
 
                   <div>
-                    <span>
-                      {view === 'gallery'
-                        ? 'Images only'
-                        : activeCategory === 'ALL'
-                        ? 'All files'
-                        : activeCategory}
+                    <span className="scope">
+                      {view === 'gallery' ? 'Pictures only' : activeCategory === 'ALL' ? 'All files' : activeCategory}
                     </span>
                     <button
+                      className="icon-btn"
                       type="button"
                       onClick={() => {
                         setSortOption((prev) => (prev === 'az' ? 'za' : 'az'));
@@ -928,65 +884,64 @@ export const App: React.FC = () => {
                       aria-label="Toggle sort order"
                       title="Toggle sort order"
                     >
-                      <FigmaIcon name="sort" size={17} />
+                      <ArrowUpDown className="h-4 w-4" aria-hidden />
+                    </button>
+                    <button
+                      className="icon-btn"
+                      type="button"
+                      onClick={() => setShowAddFolderModal(true)}
+                      aria-label="Add folder"
+                      title="Add folder to library"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
                     </button>
                   </div>
                 </div>
-
-                {/* Glowing laser hairline indicator following cursor */}
-                <i />
               </div>
 
-              {/* Horizontal Category Chips Bar */}
+              {/* Categories */}
               <div className="category-bar">
                 {CATEGORIES_CONFIG.map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
-                    className={`category-chip ${activeCategory === cat.id ? 'active' : ''}`}
+                    aria-pressed={activeCategory === cat.id}
+                    className={`chip ${activeCategory === cat.id ? 'active' : ''}`}
                     onClick={() => handleSelectCategory(cat.id)}
                   >
-                    <span>{cat.label}</span>
+                    {cat.label}
                   </button>
                 ))}
               </div>
 
-              {/* Expandable Format Pills if selected category has specific formats */}
+              {/* File types of the chosen category */}
               {CATEGORIES_CONFIG.find((c) => c.id === activeCategory)?.formats && (
-                <div className="flex items-center gap-1.5 overflow-x-auto py-1 mb-3 scrollbar-none">
-                  <span className="text-[10px] text-zinc-500 uppercase tracking-wider mr-1">
-                    Formats:
-                  </span>
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-[13px] font-semibold text-gray-500">File types</span>
                   {CATEGORIES_CONFIG.find((c) => c.id === activeCategory)?.formats?.map((fmt) => {
                     const isSelected = selectedFormats.includes(fmt.ext);
                     return (
                       <button
                         key={fmt.ext}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => toggleFormat(fmt.ext)}
-                        className={`text-[9.5px] px-2.5 py-1 rounded-full border transition-all ${
-                          isSelected
-                            ? 'bg-white text-zinc-950 border-white font-bold shadow-sm'
-                            : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/20'
+                        className={`rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                          isSelected ? 'border-brand-950 bg-brand-950 text-white' : 'border-gray-200 bg-white text-gray-800 hover:border-gray-400'
                         }`}
-                        style={isSelected ? { backgroundColor: '#ffffff', color: '#09090b' } : {}}
                       >
                         {fmt.label}
                       </button>
                     );
                   })}
                   {selectedFormats.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedFormats([])}
-                      className="text-[9.5px] text-zinc-500 hover:text-rose-400 ml-2"
-                    >
-                      Clear formats
+                    <button type="button" onClick={() => setSelectedFormats([])} className="btn btn-ghost h-8 px-2.5 text-[13px]">
+                      Clear
                     </button>
                   )}
                 </div>
               )}
-            </>
+            </div>
           )}
 
           {/* 3. Panel Views */}
@@ -996,25 +951,17 @@ export const App: React.FC = () => {
             <section className="analytics-panel space-y-6">
               <div className="analytics-head">
                 <div>
-                  <span className="eyebrow">Capacity & Storage Intelligence</span>
-                  <h2>Storage Analytics & Library Capacity</h2>
+                  <span className="eyebrow">Space used</span>
+                  <h2>{storageAnalytics ? formatBytes(storageAnalytics.total_bytes) : 'Calculating…'}</h2>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={loadStorageAnalytics}
-                    className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-zinc-300 text-xs font-medium border border-white/[0.08] transition-colors"
-                  >
-                    Refresh
-                  </button>
-                  <strong className="text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-xl text-xs">
-                    {storageAnalytics ? formatBytes(storageAnalytics.total_bytes) : 'Calculating...'}
-                  </strong>
-                </div>
+                <button type="button" onClick={loadStorageAnalytics} className="btn btn-secondary">
+                  <RefreshCw className="h-4 w-4" aria-hidden />
+                  Refresh
+                </button>
               </div>
 
               {loadingStorage && !storageAnalytics ? (
-                <div className="py-20 text-center text-zinc-500 text-sm">
+                <div className="py-20 text-center text-gray-500 text-sm">
                   Calculating disk and storage metrics across indexed libraries...
                 </div>
               ) : storageAnalytics ? (
@@ -1028,7 +975,7 @@ export const App: React.FC = () => {
                     </div>
                     <div>
                       <span>Protected files</span>
-                      <strong className="text-amber-400">{storageAnalytics.protected_files} Files</strong>
+                      <strong className="text-amber-700">{storageAnalytics.protected_files} Files</strong>
                       <small>{formatBytes(storageAnalytics.protected_bytes)} privacy locked</small>
                     </div>
                     <div>
@@ -1038,24 +985,24 @@ export const App: React.FC = () => {
                     </div>
                     <div>
                       <span>Duplicate waste</span>
-                      <strong className="text-emerald-400">{formatBytes(storageAnalytics.duplicate_bytes)}</strong>
+                      <strong className="text-green-700">{formatBytes(storageAnalytics.duplicate_bytes)}</strong>
                       <small>{storageAnalytics.duplicate_files} duplicate files</small>
                     </div>
                   </div>
 
                   {/* Storage by Category Multi-Segment Progress Bar */}
-                  <div className="p-5 rounded-2xl bg-zinc-900/60 border border-white/[0.08] space-y-4">
+                  <div className="p-5 rounded-2xl bg-white border border-gray-200 space-y-4">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-white uppercase tracking-wider text-[11px]">
+                      <span className="font-semibold text-gray-900 uppercase tracking-wider text-[11px]">
                         Storage by Category Breakdown
                       </span>
-                      <span className="text-zinc-400">
+                      <span className="text-gray-500">
                         {storageAnalytics.categories.length} active categories
                       </span>
                     </div>
 
                     {/* Proportional Segment Bar */}
-                    <div className="h-3 w-full rounded-full bg-white/[0.05] overflow-hidden flex">
+                    <div className="h-3 w-full rounded-full bg-gray-900/[0.05] overflow-hidden flex">
                       {storageAnalytics.categories.map((cat) => {
                         const pct = storageAnalytics.total_bytes > 0
                           ? (cat.bytes / storageAnalytics.total_bytes) * 100
@@ -1081,17 +1028,17 @@ export const App: React.FC = () => {
                         return (
                           <div
                             key={cat.name}
-                            className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] space-y-1 hover:bg-white/[0.05] transition-colors"
+                            className="p-3 rounded-xl bg-gray-900/[0.02] border border-gray-200 space-y-1 hover:bg-gray-900/[0.05] transition-colors"
                           >
                             <div className="flex items-center gap-1.5">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
                                 style={{ backgroundColor: cat.color }}
                               />
-                              <span className="text-xs font-semibold text-zinc-200 truncate">{cat.name}</span>
+                              <span className="text-xs font-semibold text-gray-800 truncate">{cat.name}</span>
                             </div>
-                            <div className="text-sm font-bold text-white">{formatBytes(cat.bytes)}</div>
-                            <div className="text-[10px] text-zinc-500">
+                            <div className="text-sm font-bold text-gray-900">{formatBytes(cat.bytes)}</div>
+                            <div className="text-xs text-gray-500">
                               {cat.count} files · {pct}%
                             </div>
                           </div>
@@ -1101,21 +1048,21 @@ export const App: React.FC = () => {
                   </div>
 
                   {/* Monitored Folders Capacity Breakdown */}
-                  <div className="p-5 rounded-2xl bg-zinc-900/60 border border-white/[0.08] space-y-3">
+                  <div className="p-5 rounded-2xl bg-white border border-gray-200 space-y-3">
                     <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-semibold text-white uppercase tracking-wider text-[11px]">
+                      <span className="font-semibold text-gray-900 uppercase tracking-wider text-[11px]">
                         Indexed Library Distribution
                       </span>
                       <button
                         type="button"
                         onClick={() => setView('folders')}
-                        className="text-xs text-sky-400 hover:underline"
+                        className="text-xs text-blue-600 hover:underline"
                       >
                         Manage Folders →
                       </button>
                     </div>
 
-                    <div className="divide-y divide-white/[0.04]">
+                    <div className="divide-y divide-gray-100">
                       {storageAnalytics.folders.map((fo) => {
                         const pct = storageAnalytics.total_bytes > 0
                           ? ((fo.bytes / storageAnalytics.total_bytes) * 100).toFixed(1)
@@ -1123,12 +1070,12 @@ export const App: React.FC = () => {
                         return (
                           <div key={fo.path} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                             <div className="min-w-0 flex-1">
-                              <div className="font-medium text-white truncate">{fo.name}</div>
-                              <div className="text-[10px] text-zinc-500 truncate font-mono">{fo.path}</div>
+                              <div className="font-medium text-gray-900 truncate">{fo.name}</div>
+                              <div className="text-xs text-gray-500 truncate font-mono">{fo.path}</div>
                             </div>
                             <div className="text-right shrink-0">
-                              <div className="font-bold text-white">{formatBytes(fo.bytes)}</div>
-                              <div className="text-[10px] text-zinc-400">
+                              <div className="font-bold text-gray-900">{formatBytes(fo.bytes)}</div>
+                              <div className="text-xs text-gray-500">
                                 {fo.count} files · {pct}% of storage
                               </div>
                             </div>
@@ -1139,45 +1086,45 @@ export const App: React.FC = () => {
                   </div>
 
                   {/* Top 15 Largest Files on Disk */}
-                  <div className="p-5 rounded-2xl bg-zinc-900/60 border border-white/[0.08] space-y-3">
+                  <div className="p-5 rounded-2xl bg-white border border-gray-200 space-y-3">
                     <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-semibold text-white uppercase tracking-wider text-[11px]">
+                      <span className="font-semibold text-gray-900 uppercase tracking-wider text-[11px]">
                         Top Largest Files on Disk
                       </span>
-                      <span className="text-[10px] text-zinc-500">Fast space optimization</span>
+                      <span className="text-xs text-gray-500">Fast space optimization</span>
                     </div>
 
-                    <div className="divide-y divide-white/[0.04]">
+                    <div className="divide-y divide-gray-100">
                       {storageAnalytics.largest_files.map((file, idx) => (
                         <div
                           key={file.id}
-                          className="py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-white/[0.02] px-2 rounded-lg transition-colors"
+                          className="py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-gray-900/[0.02] px-2 rounded-lg transition-colors"
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span className="text-[11px] font-mono text-zinc-600 w-5 text-right">{idx + 1}</span>
+                            <span className="text-[11px] font-mono text-gray-400 w-5 text-right">{idx + 1}</span>
                             <FigmaIcon name="file" size={16} />
                             <div className="min-w-0 flex-1 truncate">
-                              <div className="font-medium text-white truncate flex items-center gap-2">
+                              <div className="font-medium text-gray-900 truncate flex items-center gap-2">
                                 <span className="truncate">{file.filename}</span>
                                 {file.is_protected && (
-                                  <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                                  <span className="text-xs uppercase px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 border border-amber-500/20">
                                     Protected
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-zinc-500 truncate font-mono">{file.path}</div>
+                              <div className="text-xs text-gray-500 truncate font-mono">{file.path}</div>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
-                            <span className="font-bold font-mono text-white text-xs">
+                            <span className="font-bold font-mono text-gray-900 text-xs">
                               {formatBytes(file.size_bytes)}
                             </span>
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => handleOpenFile(file.path, false)}
-                                className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-300 hover:text-white text-[11px] font-medium transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-gray-900/[0.06] hover:bg-gray-900/[0.1] text-gray-700 hover:text-gray-900 text-[11px] font-medium transition-colors"
                                 title="Open file"
                               >
                                 Open
@@ -1185,7 +1132,7 @@ export const App: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenFile(file.path, true)}
-                                className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-white text-[11px] transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-gray-900/[0.04] hover:bg-gray-900/[0.08] text-gray-500 hover:text-gray-900 text-[11px] transition-colors"
                                 title="Reveal in File Explorer"
                               >
                                 Reveal
@@ -1202,22 +1149,23 @@ export const App: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        if (folders[0]) {
-                          apiClient.triggerRescan(folders[0].path);
-                          setNotice('Rescanning index...');
+                        if (folders.length > 0) {
+                          apiClient
+                            .scanAllFolders()
+                            .then((r) => setNotice(`Scanning ${r.folders} folder${r.folders === 1 ? '' : 's'}...`))
+                            .catch(() => setNotice('Could not start the scan'));
                         } else {
                           setShowAddFolderModal(true);
                         }
                       }}
-                      className="btn-white px-4 py-2 rounded-xl font-bold text-xs hover:bg-zinc-200 transition-colors shadow-sm"
-                      style={{ backgroundColor: '#ffffff', color: '#09090b' }}
+                      className="btn btn-primary"
                     >
-                      Scan Library Now
+                      Scan library now
                     </button>
                     <button
                       type="button"
                       onClick={() => setView('folders')}
-                      className="px-4 py-2 rounded-xl bg-white/[0.06] text-white font-medium text-xs hover:bg-white/[0.1] border border-white/[0.08] transition-colors"
+                      className="btn btn-secondary"
                     >
                       Manage Folders
                     </button>
@@ -1235,13 +1183,22 @@ export const App: React.FC = () => {
                 indexingStatus={indexingStatus}
                 onAddFolder={handleAddFolder}
                 onRemoveFolder={async (p) => {
-                  await apiClient.removeFolder(p);
-                  setNotice('Folder removed');
+                  try {
+                    const r = await apiClient.removeFolder(p);
+                    const n = (r as { files_removed?: number }).files_removed ?? 0;
+                    setNotice(`Folder removed (${n} file${n === 1 ? '' : 's'} taken out of the index)`);
+                  } catch (err) {
+                    setNotice(err instanceof Error ? err.message : 'Could not remove folder');
+                  }
                   refreshSystemData();
                 }}
                 onRescanFolder={async (p) => {
-                  await apiClient.triggerRescan(p);
-                  setNotice('Folder scan triggered');
+                  try {
+                    await apiClient.triggerRescan(p);
+                    setNotice('Folder scan started');
+                  } catch {
+                    setNotice('Could not start the scan');
+                  }
                 }}
               />
             </section>
@@ -1265,30 +1222,22 @@ export const App: React.FC = () => {
           {/* History & Saved Searches View */}
           {view === 'history' && (
             <section className="library-panel">
-              <div className="flex items-center gap-2 mb-4 border-b border-white/[0.08] pb-3">
+              <div className="mb-4 flex items-center gap-2">
                 <button
                   type="button"
+                  aria-pressed={historyTab === 'history'}
                   onClick={() => setHistoryTab('history')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    historyTab === 'history'
-                      ? 'tab-active-white shadow-sm'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                  style={historyTab === 'history' ? { backgroundColor: '#ffffff', color: '#09090b' } : {}}
+                  className={`chip ${historyTab === 'history' ? 'active' : ''}`}
                 >
-                  Search History ({history.length})
+                  Search history ({history.length})
                 </button>
                 <button
                   type="button"
+                  aria-pressed={historyTab === 'saved'}
                   onClick={() => setHistoryTab('saved')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    historyTab === 'saved'
-                      ? 'tab-active-white shadow-sm'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                  style={historyTab === 'saved' ? { backgroundColor: '#ffffff', color: '#09090b' } : {}}
+                  className={`chip ${historyTab === 'saved' ? 'active' : ''}`}
                 >
-                  Saved Searches ({savedSearches.length})
+                  Saved searches ({savedSearches.length})
                 </button>
               </div>
 
@@ -1391,7 +1340,7 @@ export const App: React.FC = () => {
                     }}
                     title="Change sort"
                   >
-                    <FigmaIcon name="sort" size={16} />
+                    <ArrowUpDown className="h-4 w-4" aria-hidden />
                     <span>
                       {sortOption === 'az'
                         ? 'A–Z'
@@ -1412,27 +1361,26 @@ export const App: React.FC = () => {
                     aria-label="Toggle grid or list view"
                     title={compact ? 'Switch to Grid View' : 'Switch to Compact View'}
                   >
-                    <FigmaIcon name={compact ? 'grid' : 'filter'} size={17} />
+                    {compact ? <LayoutGrid className="h-4 w-4" aria-hidden /> : <List className="h-4 w-4" aria-hidden />}
                   </button>
                 </div>
               </div>
 
               {/* Loading State */}
               {isSearching ? (
-                <div className="py-20 flex flex-col items-center justify-center text-zinc-400 gap-3">
+                <div className="py-20 flex flex-col items-center justify-center text-gray-500 gap-3">
                   <span className="greeting-mark" aria-hidden="true">
                     <i />
                     <i />
                     <i />
                     <i />
                   </span>
-                  <span className="text-xs font-medium">Neural retrieval in progress...</span>
+                  <span className="text-sm font-medium">Searching…</span>
                 </div>
               ) : visibleFiles.length > 0 ? (
                 <div className={`file-grid ${compact ? 'compact' : ''}`}>
                   {visibleFiles.map((file, index) => {
                     const kind = getFileKind(file);
-                    const artIndex = (file.file_id % 3) * 2 + 2; // maps to art-2, art-4, art-6
                     const isSelected = selectedFile?.file_id === file.file_id;
 
                     return (
@@ -1443,11 +1391,11 @@ export const App: React.FC = () => {
                         onClick={() => setSelectedFile(file)}
                         style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
                       >
-                        {/* Preview Section */}
-                        <span className={`file-preview art-${artIndex}`}>
+                        {/* The picture, or a dark tile with a 3D icon */}
+                        <span className={`file-preview${kind === 'image' ? ' photo' : ''}`}>
                           {file.is_locked && (
                             <span className="lock-badge" title="Protected file">
-                              <FigmaIcon name="lock" size={12} />
+                              <Lock className="h-3.5 w-3.5" aria-hidden />
                             </span>
                           )}
                           {kind === 'image' ? (
@@ -1468,52 +1416,38 @@ export const App: React.FC = () => {
                                 }
                               }}
                             />
-                          ) : kind === 'document' ? (
-                            <span className="document-preview">
-                              <FigmaIcon name="file" size={42} />
-                              <i />
-                              <i />
-                              <i />
-                            </span>
-                          ) : kind === 'archive' ? (
-                            <span className="archive-preview">
-                              <FigmaIcon name="folder" size={44} />
-                              <b>ZIP</b>
-                            </span>
                           ) : (
-                            <span className="document-preview">
-                              <FigmaIcon name={getFileFigmaIcon(file)} size={42} />
+                            <span className={kind === 'archive' ? 'archive-preview' : 'document-preview'}>
+                              <Icon3D name={FILE_ICON_3D[kind]} size={56} float />
+                              <span className="tag">{(file.extension || kind).toUpperCase().replace('.', '')}</span>
                             </span>
                           )}
 
-                          {/* Hover Menu Button */}
+                          {/* Open straight away */}
                           <span
                             className="file-menu"
-                            title="Actions"
+                            title="Open file"
                             onClick={(e) => {
                               e.stopPropagation();
                               handleOpenFile(file.path, false, file);
                             }}
                           >
-                            <FigmaIcon name="external" size={14} />
+                            <ExternalLink className="h-4 w-4" aria-hidden />
                           </span>
                         </span>
 
-                        {/* File Info Card Bottom */}
+                        {/* Name, then type, size and when */}
                         <span className="file-info">
                           <span>
                             <strong>{file.filename}</strong>
-                            <small>{formatRelativeTime(file.modified_at || file.created_at)}</small>
                           </span>
-                          <span className="flex items-center justify-between text-[8.5px] text-zinc-500">
+                          <span>
                             <small>
-                              {(file.extension || 'FILE').toUpperCase().replace('.', '')} ·{' '}
-                              {formatBytes(file.size_bytes)}
+                              {(file.extension || 'FILE').toUpperCase().replace('.', '')} | {formatBytes(file.size_bytes)} |{' '}
+                              {formatRelativeTime(file.modified_at || file.created_at)}
                             </small>
                             {file.relevance_score > 0 && (
-                              <span className="text-sky-400 font-mono">
-                                {Math.round(file.relevance_score * 100)}%
-                              </span>
+                              <small className="match">{Math.round(file.relevance_score * 100)}%</small>
                             )}
                           </span>
                         </span>
@@ -1529,22 +1463,20 @@ export const App: React.FC = () => {
                     title="Add local folder to library"
                   >
                     <span>
-                      <FigmaIcon name="upload" size={20} />
+                      <Plus className="h-5 w-5" aria-hidden />
                     </span>
-                    <strong>Add files & folders</strong>
-                    <small>Browse your computer</small>
+                    <strong>Add a folder</strong>
+                    <small>Index more of your computer</small>
                   </button>
                 </div>
               ) : (
-                /* Empty State Matching Figma */
                 <div className="empty-state">
-                  <span>
-                    <FigmaIcon name="search" size={24} />
-                  </span>
+                  <Icon3D name="file-text-black" size={56} float />
                   <strong>No files found</strong>
-                  <p>Try a different search query or add a new folder to index.</p>
+                  <p>Try different words, or add a folder to index.</p>
                   <button
                     type="button"
+                    className="btn btn-secondary"
                     onClick={() => {
                       handleClearSearch();
                       setActiveCategory('ALL');
@@ -1575,14 +1507,16 @@ export const App: React.FC = () => {
         {showSettingsModal && (
           <div className="modal-backdrop" onClick={() => setShowSettingsModal(false)}>
             <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-white/[0.08]">
-                <h3 className="font-semibold text-white text-base">Application Settings</h3>
+              <div className="mb-5 flex items-center gap-3">
+                <IconSquare name="setting-white" small />
+                <h3 className="flex-1 text-xl font-semibold tracking-tight text-gray-900">Settings</h3>
                 <button
                   type="button"
                   onClick={() => setShowSettingsModal(false)}
-                  className="p-1 rounded-lg text-zinc-400 hover:text-white"
+                  aria-label="Close"
+                  className="flex h-9 w-9 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                 >
-                  <FigmaIcon name="close" size={18} />
+                  <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
 
@@ -1616,20 +1550,22 @@ export const App: React.FC = () => {
         {showAddFolderModal && (
           <div className="modal-backdrop" onClick={() => setShowAddFolderModal(false)}>
             <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-white/[0.08]">
-                <h3 className="font-semibold text-white text-base">Index a Local Directory</h3>
+              <div className="mb-3 flex items-center gap-3">
+                <IconSquare name="notebook-white" small />
+                <h3 className="flex-1 text-xl font-semibold tracking-tight text-gray-900">Add a folder</h3>
                 <button
                   type="button"
                   onClick={() => setShowAddFolderModal(false)}
-                  className="p-1 rounded-lg text-zinc-400 hover:text-white"
+                  aria-label="Close"
+                  className="flex h-9 w-9 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                 >
-                  <FigmaIcon name="close" size={18} />
+                  <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
 
-              <p className="text-xs text-zinc-400 mb-4">
-                Enter an absolute path to a folder on your computer to scan and index for instant
-                neural retrieval, OCR, and AI document understanding.
+              <p className="mb-4 text-sm text-gray-500">
+                Type the full path of a folder on your computer. i-file reads, indexes and watches it, so you can search
+                its files by words, pictures and people.
               </p>
 
               <form
@@ -1643,27 +1579,44 @@ export const App: React.FC = () => {
                 }}
                 className="space-y-4"
               >
-                <input
-                  name="folderPath"
-                  type="text"
-                  placeholder="e.g. C:\Users\space\Documents or D:\Projects"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-sm text-white focus:outline-none focus:border-white/30"
-                  autoFocus
-                />
+                <div className="flex gap-2">
+                  <input
+                    name="folderPath"
+                    type="text"
+                    placeholder="e.g. C:\Users\space\Documents or D:\Projects"
+                    className="h-11 w-full rounded-md border border-gray-300 bg-white px-3.5 text-[15px] text-gray-900 placeholder:text-gray-400 focus:border-gray-500 focus:outline-none"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary shrink-0"
+                    onClick={async (e) => {
+                      const form = e.currentTarget.form;
+                      try {
+                        const chosen = await pickFolder();
+                        const field = form?.elements.namedItem('folderPath') as HTMLInputElement | null;
+                        if (chosen && field) field.value = chosen;
+                      } catch (err) {
+                        setNotice(err instanceof Error ? err.message : 'Could not open the folder picker');
+                      }
+                    }}
+                  >
+                    Browse…
+                  </button>
+                </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setShowAddFolderModal(false)}
-                    className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white"
+                    className="btn btn-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="btn-white px-4 py-2 rounded-xl font-bold text-xs hover:bg-zinc-200 transition-colors shadow-sm"
-                    style={{ backgroundColor: '#ffffff', color: '#09090b' }}
+                    className="btn btn-primary"
                   >
-                    Add and Index
+                    Add and index
                   </button>
                 </div>
               </form>

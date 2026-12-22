@@ -382,14 +382,27 @@ class AIAgent:
             if not p_str:
                 continue
             entry = get_or_create(p_str, r)
-            # FTS rank: negative or close to 0
-            raw_rank = float(r.get("rank") or 0.0)
-            norm_bm25 = 1.0 / (1.0 + abs(raw_rank))
-            entry["bm25_score"] = max(entry["bm25_score"], norm_bm25)
+            # SQLite bm25() is negative and MORE negative means a BETTER match,
+            # so relevance is -rank. It is scaled per query below.
+            relevance = max(0.0, -float(r.get("rank") or 0.0))
+            entry["_bm25_raw"] = max(entry.get("_bm25_raw", 0.0), relevance)
             if r.get("ocr_text"):
-                entry["ocr_score"] = max(entry["ocr_score"], norm_bm25)
+                entry["_bm25_ocr"] = True
             if r.get("snippet"):
                 entry["snippet"] = r["snippet"]
+        # Scale keyword relevance to [0, 1] within this query: the best keyword
+        # hit gets 1.0, so exact matches are not drowned out by other channels.
+        best_lexical = max((e.get("_bm25_raw", 0.0) for e in candidates.values()), default=0.0)
+        if best_lexical > 0:
+            for entry in candidates.values():
+                raw = entry.pop("_bm25_raw", 0.0)
+                if raw <= 0:
+                    entry.pop("_bm25_ocr", None)
+                    continue
+                norm_bm25 = 0.5 + 0.5 * (raw / best_lexical)  # any keyword hit counts for at least 0.5
+                entry["bm25_score"] = max(entry["bm25_score"], norm_bm25)
+                if entry.pop("_bm25_ocr", False):
+                    entry["ocr_score"] = max(entry["ocr_score"], norm_bm25)
             entry["reasons"].append("Lexical FTS match")
 
         if is_authenticated and self.privacy_engine and hasattr(self.privacy_engine, "search_protected_files"):
@@ -495,7 +508,7 @@ class AIAgent:
                             entry["snippet"] = vm.metadata.get("snippet") or entry["snippet"]
                             entry["reasons"].append(f"Chunk semantic match on page {entry['page_number']}")
             except Exception:
-                pass
+                logger.warning("Meaning search failed for this query", exc_info=True)
 
         # ── Branch 6: Structured Compositional Role Evaluation ───────
         cq = plan.compositional_query or decompose_compositional_query(plan.cleaned_query)

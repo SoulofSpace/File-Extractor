@@ -45,13 +45,13 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
   const isCode = ['.py', '.js', '.ts', '.tsx', '.jsx', '.c', '.cpp', '.html', '.css', '.json', '.sql'].includes(ext);
 
   const getFileIcon = () => {
-    if (isImage) return <ImageIcon className="w-5 h-5 text-sky-400" />;
-    if (isVideo) return <Film className="w-5 h-5 text-rose-400" />;
-    if (isAudio) return <Music className="w-5 h-5 text-amber-400" />;
-    if (isCode) return <Code2 className="w-5 h-5 text-emerald-400" />;
+    if (isImage) return <ImageIcon className="w-5 h-5 text-blue-600" />;
+    if (isVideo) return <Film className="w-5 h-5 text-red-600" />;
+    if (isAudio) return <Music className="w-5 h-5 text-amber-700" />;
+    if (isCode) return <Code2 className="w-5 h-5 text-green-700" />;
     if (['.zip', '.rar', '.7z', '.tar', '.gz'].includes(ext))
-      return <Archive className="w-5 h-5 text-purple-400" />;
-    return <FileText className="w-5 h-5 text-zinc-400" />;
+      return <Archive className="w-5 h-5 text-blue-600" />;
+    return <FileText className="w-5 h-5 text-gray-500" />;
   };
 
   return (
@@ -60,12 +60,12 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
       onDoubleClick={() => onOpen(file.path)}
       className={`group relative flex flex-col justify-between rounded-2xl p-4 transition-all duration-200 cursor-pointer select-none border backdrop-blur-md ${
         isSelected
-          ? 'bg-[#1e2029]/95 border-sky-500/50 shadow-[0_12px_36px_rgba(14,165,233,0.15)] ring-1 ring-sky-500/30'
-          : 'bg-[#15161b]/60 border-white/[0.08] hover:bg-[#1a1c23]/80 hover:border-white/20 hover:shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
+          ? 'bg-white border-blue-500/50 shadow-[0_12px_36px_rgba(14,165,233,0.15)] ring-1 ring-blue-500/30'
+          : 'bg-white border-gray-200 hover:bg-white hover:border-gray-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
       }`}
     >
       {/* Top Media Thumbnail / Visual Canvas */}
-      <div className="relative w-full h-36 rounded-xl overflow-hidden bg-black/40 border border-white/[0.05] flex items-center justify-center mb-3">
+      <div className="relative w-full h-36 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center mb-3">
         {isImage && !imgError ? (
           <img
             src={apiClient.getThumbnailUrl(file.file_id, 400)}
@@ -76,10 +76,10 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
           />
         ) : (
           <div className="flex flex-col items-center gap-2 p-4 text-center">
-            <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
+            <div className="p-3 rounded-2xl bg-gray-900/[0.04] border border-gray-200">
               {getFileIcon()}
             </div>
-            <span className="font-mono text-[11px] text-zinc-400 uppercase font-semibold">
+            <span className="font-mono text-[11px] text-gray-500 uppercase font-semibold">
               {ext.replace('.', '') || file.file_type || file.category || 'FILE'}
             </span>
           </div>
@@ -87,8 +87,8 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
 
         {/* Floating Relevance Score Pill */}
         {file.relevance_score > 0 && (
-          <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-white font-mono text-[10px] font-medium flex items-center gap-1 shadow-sm">
-            <Sparkles className="w-2.5 h-2.5 text-sky-400" />
+          <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-gray-100 backdrop-blur-md border border-gray-200 text-gray-900 font-mono text-xs font-medium flex items-center gap-1 shadow-sm">
+            <Sparkles className="w-2.5 h-2.5 text-blue-600" />
             <span>{(file.relevance_score * 100).toFixed(0)}%</span>
           </div>
         )}
@@ -100,7 +100,7 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
             e.stopPropagation();
             onOpen(file.path);
           }}
-          className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-white/10 hover:bg-white text-zinc-300 hover:text-black backdrop-blur-md border border-white/10 transition-all opacity-0 group-hover:opacity-100 shadow-lg"
+          className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-gray-900/10 hover:bg-brand-950 text-gray-700 hover:text-white backdrop-blur-md border border-gray-200 transition-all opacity-0 group-hover:opacity-100 shadow-lg"
           title="Open in default app"
         >
           <ExternalLink className="w-3.5 h-3.5" />
@@ -111,7 +111,7 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
       <div className="space-y-1.5 flex-1">
         {/* Title */}
         <h4
-          className="text-sm font-semibold text-white truncate group-hover:text-sky-300 transition-colors"
+          className="text-sm font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors"
           title={file.filename}
         >
           {file.filename}
@@ -119,7 +119,7 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
 
         {/* Snippet / Description Preview */}
         {file.snippet && (
-          <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
+          <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">
             {file.snippet}
           </p>
         )}
@@ -131,7 +131,7 @@ export const FileCard: React.FC<FileCardProps> = ({ file, isSelected, onSelect, 
       </div>
 
       {/* Card Footer: Metadata (Size & Date) */}
-      <div className="flex items-center justify-between pt-3 mt-2 border-t border-white/[0.06] text-[11px] text-zinc-500 font-medium">
+      <div className="flex items-center justify-between pt-3 mt-2 border-t border-gray-200 text-[11px] text-gray-500 font-medium">
         <span>{formatSize(file.size_bytes)}</span>
         <span>{formatDate(file.modified_at)}</span>
       </div>

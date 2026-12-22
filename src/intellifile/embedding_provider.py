@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 import re
 import threading
 from enum import Enum
@@ -97,6 +98,23 @@ class DualModeEmbeddingProvider(TextEmbeddingProvider):
     def set_mode(self, mode: EngineMode | str) -> None:
         """Switch model selection immediately; model initialization remains lazy."""
         self._mode = EngineMode(mode)
+
+    def model_name_for(self, mode: EngineMode | str) -> str:
+        return self._legacy_model_name if EngineMode(mode) is EngineMode.LEGACY else self._gemma_model_name
+
+    def is_mode_available(self, mode: EngineMode | str) -> bool:
+        """True when the model this mode needs is already downloaded on this PC."""
+        name = self.model_name_for(mode)
+        if Path(name).exists():
+            return True
+        repo = name if "/" in name else f"sentence-transformers/{name}"
+        try:
+            from huggingface_hub import snapshot_download
+
+            snapshot_download(repo, local_files_only=True)
+            return True
+        except Exception:
+            return False
 
     def set_matryoshka_dimension(self, dimension: int) -> None:
         self._matryoshka_dimension = self._validate_dimension(dimension)

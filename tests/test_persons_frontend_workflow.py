@@ -19,7 +19,8 @@ from intellifile.api.server import app, get_services
 class TestPersonsFrontendWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.client = TestClient(app)
+        from intellifile.api.server import SESSION_COOKIE, _SESSION_TOKEN
+        cls.client = TestClient(app, cookies={SESSION_COOKIE: _SESSION_TOKEN})
         cls.db, cls.agent = get_services()
         cls.ps = cls.agent.person_service
 

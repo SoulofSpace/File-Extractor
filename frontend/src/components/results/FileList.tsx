@@ -43,22 +43,22 @@ export const FileList: React.FC<FileListProps> = ({
   const getFileIcon = (extStr: string) => {
     const e = (extStr || '').toLowerCase();
     if (['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif'].includes(e))
-      return <ImageIcon className="w-4 h-4 text-sky-400" />;
+      return <ImageIcon className="w-4 h-4 text-blue-600" />;
     if (['.mp4', '.mkv', '.avi', '.mov', '.webm'].includes(e))
-      return <Film className="w-4 h-4 text-rose-400" />;
+      return <Film className="w-4 h-4 text-red-600" />;
     if (['.mp3', '.wav', '.flac', '.m4a'].includes(e))
-      return <Music className="w-4 h-4 text-amber-400" />;
+      return <Music className="w-4 h-4 text-amber-700" />;
     if (['.py', '.js', '.ts', '.tsx', '.jsx', '.c', '.cpp', '.html', '.css', '.json', '.sql'].includes(e))
-      return <Code2 className="w-4 h-4 text-emerald-400" />;
+      return <Code2 className="w-4 h-4 text-green-700" />;
     if (['.zip', '.rar', '.7z', '.tar', '.gz'].includes(e))
-      return <Archive className="w-4 h-4 text-purple-400" />;
-    return <FileText className="w-4 h-4 text-zinc-400" />;
+      return <Archive className="w-4 h-4 text-blue-600" />;
+    return <FileText className="w-4 h-4 text-gray-500" />;
   };
 
   return (
     <div className="space-y-1.5 p-1">
       {/* Table Header */}
-      <div className="grid grid-cols-12 gap-3 px-4 py-2 text-xs font-semibold text-zinc-500 uppercase tracking-wider border-b border-white/[0.06]">
+      <div className="grid grid-cols-12 gap-3 px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200">
         <span className="col-span-6">Name</span>
         <span className="col-span-2">Type / Category</span>
         <span className="col-span-2">Date Modified</span>
@@ -79,13 +79,13 @@ export const FileList: React.FC<FileListProps> = ({
             onDoubleClick={() => onOpenFile(file.path)}
             className={`grid grid-cols-12 gap-3 items-center px-4 py-3 rounded-xl border transition-all duration-150 cursor-pointer select-none text-xs ${
               isSelected
-                ? 'bg-[#1e2029]/95 border-sky-500/50 shadow-md ring-1 ring-sky-500/20'
-                : 'bg-[#14151a]/50 border-white/[0.05] hover:bg-[#1a1c22]/80 hover:border-white/15'
+                ? 'bg-white border-blue-500/50 shadow-md ring-1 ring-blue-500/20'
+                : 'bg-white border-gray-200 hover:bg-white hover:border-gray-200'
             }`}
           >
             {/* Name + Icon */}
             <div className="col-span-6 flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-black/40 border border-white/[0.06] overflow-hidden flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
                 {isImage ? (
                   <img
                     src={apiClient.getThumbnailUrl(file.file_id, 100)}
@@ -98,10 +98,10 @@ export const FileList: React.FC<FileListProps> = ({
                 )}
               </div>
               <div className="min-w-0">
-                <span className="font-semibold text-white truncate block hover:text-sky-300 transition-colors" title={file.filename || ''}>
+                <span className="font-semibold text-gray-900 truncate block hover:text-blue-600 transition-colors" title={file.filename || ''}>
                   {file.filename || 'Untitled'}
                 </span>
-                <span className="text-[11px] text-zinc-500 truncate block font-mono">
+                <span className="text-[11px] text-gray-500 truncate block font-mono">
                   {file.path || ''}
                 </span>
               </div>
@@ -109,25 +109,25 @@ export const FileList: React.FC<FileListProps> = ({
 
             {/* Type / Category */}
             <div className="col-span-2 flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-md bg-white/[0.05] text-zinc-300 border border-white/[0.06] text-[11px] font-medium uppercase font-mono">
+              <span className="px-2 py-0.5 rounded-md bg-gray-900/[0.05] text-gray-700 border border-gray-200 text-[11px] font-medium uppercase font-mono">
                 {ext.replace('.', '') || file.file_type || file.category || 'FILE'}
               </span>
             </div>
 
             {/* Date Modified */}
-            <div className="col-span-2 text-zinc-400">
+            <div className="col-span-2 text-gray-500">
               {formatDate(file.modified_at)}
             </div>
 
             {/* Size */}
-            <div className="col-span-1 text-right text-zinc-400 font-mono">
+            <div className="col-span-1 text-right text-gray-500 font-mono">
               {formatSize(file.size_bytes)}
             </div>
 
             {/* Score & Actions */}
             <div className="col-span-1 flex items-center justify-end gap-2">
               {file.relevance_score > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 font-mono text-[10px] font-medium border border-sky-500/25">
+                <span className="px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 font-mono text-xs font-medium border border-blue-500/25">
                   {(file.relevance_score * 100).toFixed(0)}%
                 </span>
               )}
@@ -137,7 +137,7 @@ export const FileList: React.FC<FileListProps> = ({
                   e.stopPropagation();
                   onOpenFile(file.path);
                 }}
-                className="p-1 rounded text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+                className="p-1 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-900/10 transition-colors"
                 title="Open file"
               >
                 <ExternalLink className="w-3.5 h-3.5" />

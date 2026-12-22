@@ -248,6 +248,21 @@ class SQLiteFlatVectorStore(VectorStore):
             self._indices[model_name] = idx
             self._dirty_models.discard(model_name)
 
+    def entity_ids_with_vectors(self, model_name: str, entity_type: str = "file") -> set[int]:
+        """IDs that already have a stored vector for this model."""
+        with self._lock, self._connection() as conn:
+            rows = conn.execute(
+                "SELECT entity_id FROM embeddings WHERE entity_type = ? AND model_name = ?",
+                (entity_type, model_name),
+            ).fetchall()
+        return {int(r[0]) for r in rows}
+
+    def invalidate_all(self) -> None:
+        """Rebuild every in-memory index on next use (after rows were deleted in SQL)."""
+        with self._lock:
+            self._dirty_models.update(self._indices.keys())
+            self._dirty_chunk_indices.update(("hybrid", "pure"))
+
     def invalidate_chunk_index(self, mode: Optional[str] = None) -> None:
         """Defer chunk cache refresh until the next search for that mode."""
         with self._lock:

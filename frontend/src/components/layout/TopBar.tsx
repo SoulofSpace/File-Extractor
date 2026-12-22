@@ -26,7 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   if (!showCompactSearch) return null;
 
   return (
-    <header className="w-full rounded-3xl bg-gradient-to-r from-[#9ca3af] via-[#e2e8f0] to-[#ffffff] border border-white/60 shadow-[0_12px_30px_rgba(0,0,0,0.5)] px-4 py-2 flex items-center justify-between gap-4 z-20 select-none text-black shrink-0">
+    <header className="w-full rounded-3xl bg-white border border-brand-950 shadow-[0_12px_30px_rgba(0,0,0,0.5)] px-4 py-2 flex items-center justify-between gap-4 z-20 select-none text-white shrink-0">
       {/* Center Search Input */}
       <div className="flex-1 max-w-2xl">
         <SearchBar
@@ -43,22 +43,22 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Right System Indicators */}
       <div className="flex items-center gap-2.5 text-xs">
         {isScanning ? (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black text-sky-300 font-medium animate-pulse shadow-sm font-mono">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white text-blue-600 font-medium animate-pulse shadow-sm font-mono">
             <FolderSync className="w-3.5 h-3.5 animate-spin" />
             <span>Scanning...</span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-black text-white font-mono shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white text-gray-900 font-mono shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
             <span>{totalFiles.toLocaleString()} files</span>
           </div>
         )}
 
         <div
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-black/80 text-white text-[11px] font-medium shadow-sm"
+          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gray-100 text-gray-900 text-[11px] font-medium shadow-sm"
           title="100% Offline Local Privacy"
         >
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          <ShieldCheck className="w-3.5 h-3.5 text-green-700" />
           <span>Offline</span>
         </div>
       </div>

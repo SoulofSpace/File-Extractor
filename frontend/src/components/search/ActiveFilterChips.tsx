@@ -23,16 +23,16 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
 
   return (
     <div className="flex items-center gap-2 flex-wrap pt-2 text-xs">
-      <span className="text-zinc-500 font-medium">Active:</span>
+      <span className="text-gray-500 font-medium">Active:</span>
 
       {/* Category chip */}
       {hasCategoryFilter && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 text-white border border-white/15 text-xs font-medium backdrop-blur-md">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-900/10 text-gray-900 border border-gray-200 text-xs font-medium backdrop-blur-md">
           <span>{currentCategory}</span>
           <button
             type="button"
             onClick={onResetCategory}
-            className="text-zinc-400 hover:text-white p-0.5 rounded hover:bg-white/10 transition-colors"
+            className="text-gray-500 hover:text-gray-900 p-0.5 rounded hover:bg-gray-900/10 transition-colors"
           >
             <X className="w-3 h-3" />
           </button>
@@ -43,13 +43,13 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
       {selectedFormats.map((ext) => (
         <span
           key={ext}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-200 border border-sky-500/25 text-xs font-mono font-medium backdrop-blur-md"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-600 border border-blue-500/25 text-xs font-mono font-medium backdrop-blur-md"
         >
           <span>.{ext.toUpperCase()}</span>
           <button
             type="button"
             onClick={() => onRemoveFormat(ext)}
-            className="text-sky-300 hover:text-white p-0.5 rounded hover:bg-white/10 transition-colors"
+            className="text-blue-600 hover:text-gray-900 p-0.5 rounded hover:bg-gray-900/10 transition-colors"
           >
             <X className="w-3 h-3" />
           </button>
@@ -60,7 +60,7 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
       <button
         type="button"
         onClick={onClearAll}
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors font-medium text-xs"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-900/5 transition-colors font-medium text-xs"
       >
         <RotateCcw className="w-3 h-3" />
         <span>Clear all</span>

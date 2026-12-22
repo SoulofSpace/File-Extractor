@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FigmaIcon } from '../common/FigmaIcon';
 import { apiClient } from '../../api/client';
 import { Person, PersonDetails, FaceReviewItem, FileFaceDetection } from '../../api/types';
+import { pickImage } from '../../lib/pickers';
 
 interface PersonsViewProps {
   privacyToken: string | null;
@@ -449,7 +450,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       );
     }
     return (
-      <div className="text-zinc-500">
+      <div className="text-gray-500">
         <FigmaIcon name="person" size={size > 160 ? 32 : 24} />
       </div>
     );
@@ -459,34 +460,34 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
   const unknownClusters = persons.filter((p) => p.is_cluster);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fadeIn text-zinc-100">
+    <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fadeIn text-gray-900">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <span className="p-2 rounded-xl bg-blue-500/10 text-blue-600 border border-blue-500/20">
               <FigmaIcon name="person" size={20} />
             </span>
-            <h2 className="text-xl font-bold tracking-tight text-white">Persons & Face Recognition</h2>
+            <h2 className="text-xl font-bold tracking-tight text-gray-900">Persons & Face Recognition</h2>
           </div>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-gray-500 mt-1">
             Local YuNet & SFace neural recognition. Review detected faces, enrol identities, and manage photo associations offline.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {/* Tabs: Review & Unknown comes FIRST as requested */}
-          <div className="flex items-center bg-zinc-900 border border-white/10 rounded-xl p-1 text-xs">
+          <div className="flex items-center bg-white border border-gray-200 rounded-xl p-1 text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('review')}
               className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
-                activeTab === 'review' ? 'bg-white/10 text-white font-semibold' : 'text-zinc-400 hover:text-white'
+                activeTab === 'review' ? 'bg-gray-900/10 text-gray-900 font-semibold' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
               <span>Review & Unknown</span>
               {reviewQueue.length > 0 && (
-                <span className="px-1.5 py-0.2 bg-purple-500/20 text-purple-300 font-bold rounded-full text-[10px] border border-purple-500/30">
+                <span className="px-1.5 py-0.2 bg-blue-500/20 text-blue-600 font-bold rounded-full text-xs border border-blue-500/30">
                   {reviewQueue.length}
                 </span>
               )}
@@ -495,7 +496,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               type="button"
               onClick={() => setActiveTab('known')}
               className={`px-3.5 py-1.5 rounded-lg transition-colors ${
-                activeTab === 'known' ? 'bg-white/10 text-white font-semibold' : 'text-zinc-400 hover:text-white'
+                activeTab === 'known' ? 'bg-gray-900/10 text-gray-900 font-semibold' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
               Assigned People ({knownPersons.length})
@@ -504,7 +505,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               type="button"
               onClick={() => setActiveTab('clusters')}
               className={`px-3.5 py-1.5 rounded-lg transition-colors ${
-                activeTab === 'clusters' ? 'bg-white/10 text-white font-semibold' : 'text-zinc-400 hover:text-white'
+                activeTab === 'clusters' ? 'bg-gray-900/10 text-gray-900 font-semibold' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
               Face Clusters ({unknownClusters.length})
@@ -517,8 +518,8 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
             disabled={isScanningFaces}
             className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all border ${
               isScanningFaces
-                ? 'bg-purple-950/60 text-purple-300 border-purple-500/30 animate-pulse'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] text-white border-white/[0.1]'
+                ? 'bg-blue-50 text-blue-600 border-blue-500/30 animate-pulse'
+                : 'bg-gray-900/[0.06] hover:bg-gray-900/[0.12] text-gray-900 border-gray-200'
             }`}
             title="Detect and cluster faces across all library images"
           >
@@ -529,7 +530,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-purple-950/40 transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 bg-brand-950 hover:bg-brand-800 text-white text-xs font-semibold rounded-xl shadow-lg shadow-gray-900/10 transition-all"
           >
             <FigmaIcon name="plus" size={15} />
             <span>Add Person</span>
@@ -538,9 +539,9 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       </div>
 
       {scanNotice && (
-        <div className="p-3 bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs rounded-xl flex items-center justify-between animate-fadeIn">
+        <div className="p-3 bg-blue-500/10 border border-blue-500/20 text-blue-600 text-xs rounded-xl flex items-center justify-between animate-fadeIn">
           <span>{scanNotice}</span>
-          <button type="button" onClick={() => setScanNotice('')} className="text-zinc-400 hover:text-white">✕</button>
+          <button type="button" onClick={() => setScanNotice('')} className="text-gray-500 hover:text-gray-900">✕</button>
         </div>
       )}
 
@@ -548,15 +549,15 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {activeTab === 'review' && (
         /* ── SECTION 1: Unknown Faces / Review Section (First) ── */
         <div className="space-y-4 animate-fadeIn">
-          <div className="flex items-center justify-between bg-zinc-900/40 border border-white/[0.06] p-4 rounded-2xl">
+          <div className="flex items-center justify-between bg-white border border-gray-200 p-4 rounded-2xl">
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                 <span>Detected Face Instances for Review</span>
-                <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold border border-purple-500/30">
+                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-600 text-xs font-bold border border-blue-500/30">
                   {reviewQueue.length} faces
                 </span>
               </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-xs text-gray-500 mt-0.5">
                 Each card shows the exact cropped face. Confirm suggested matches, create new identities, or click "Open Photo" to view group context.
               </p>
             </div>
@@ -565,7 +566,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 type="button"
                 onClick={handleConfirmAllMatches}
                 disabled={confirmingAll || reviewLoading}
-                className="px-3.5 py-1.5 bg-emerald-600/90 hover:bg-emerald-500 text-xs font-bold text-black rounded-xl transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-950/40"
+                className="px-3.5 py-1.5 bg-brand-950 hover:bg-brand-800 text-xs font-bold text-white rounded-xl transition-all flex items-center gap-1.5 shadow-lg shadow-gray-900/10"
                 title="Automatically link matching faces across photos for all known profiles"
               >
                 <span>{confirmingAll ? 'Linking...' : '✓ Auto-Link & Confirm All'}</span>
@@ -574,7 +575,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 type="button"
                 onClick={loadReviewQueue}
                 disabled={reviewLoading}
-                className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-xs text-zinc-300 rounded-xl transition-colors"
+                className="px-3 py-1.5 bg-gray-900/5 hover:bg-gray-900/10 text-xs text-gray-700 rounded-xl transition-colors"
               >
                 {reviewLoading ? 'Refreshing...' : 'Refresh Queue'}
               </button>
@@ -582,14 +583,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
           </div>
 
           {reviewLoading ? (
-            <div className="py-20 text-center text-zinc-500 text-sm">Loading detected faces...</div>
+            <div className="py-20 text-center text-gray-500 text-sm">Loading detected faces...</div>
           ) : reviewQueue.length === 0 ? (
-            <div className="py-20 text-center space-y-3 bg-zinc-900/20 rounded-2xl border border-white/[0.04]">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-emerald-400">
+            <div className="py-20 text-center space-y-3 bg-white rounded-2xl border border-gray-200">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-white border border-gray-200 flex items-center justify-center text-green-700">
                 <FigmaIcon name="check" size={24} />
               </div>
-              <p className="text-sm font-bold text-white">Review Queue is Clear</p>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+              <p className="text-sm font-bold text-gray-900">Review Queue is Clear</p>
+              <p className="text-xs text-gray-500 max-w-sm mx-auto">
                 All detected faces have been confirmed or assigned to identities. Click "Scan Library Faces" to detect more faces across your photos.
               </p>
             </div>
@@ -598,11 +599,11 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               {reviewQueue.map((item) => (
                 <div
                   key={item.id}
-                  className="group relative bg-zinc-900/70 hover:bg-zinc-900 border border-white/[0.08] hover:border-purple-500/30 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
+                  className="group relative bg-white hover:bg-white border border-gray-200 hover:border-blue-500/30 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
                 >
                   <div>
                     {/* Face Crop Preview with overlay info */}
-                    <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-zinc-800/80 border border-white/10 mb-3 flex items-center justify-center">
+                    <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-gray-100/80 border border-gray-200 mb-3 flex items-center justify-center">
                       <img
                         src={apiClient.getFaceCropUrl(item.id)}
                         alt={`Face #${item.id}`}
@@ -612,12 +613,12 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         }}
                       />
                       <div className="absolute top-2 left-2 flex items-center gap-1">
-                        <span className="px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-bold text-white border border-white/10">
+                        <span className="px-2 py-0.5 rounded-md bg-gray-100 backdrop-blur-md text-xs font-bold text-gray-900 border border-gray-200">
                           Face #{item.id}
                         </span>
                         {item.face_quality != null && (
                           <span
-                            className="px-1.5 py-0.5 rounded-md bg-emerald-500/80 backdrop-blur-md text-[10px] font-bold text-black"
+                            className="px-1.5 py-0.5 rounded-md bg-green-500/80 backdrop-blur-md text-xs font-bold text-white"
                             title="Face Quality Score"
                           >
                             {Math.round(item.face_quality * 100)}% Q
@@ -627,7 +628,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                       {item.confidence != null && (
                         <div className="absolute top-2 right-2">
                           <span
-                            className="px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-medium text-zinc-300 border border-white/10"
+                            className="px-1.5 py-0.5 rounded-md bg-gray-100 backdrop-blur-md text-xs font-medium text-gray-700 border border-gray-200"
                             title="Detection Confidence"
                           >
                             {Math.round(item.confidence * 100)}% Conf
@@ -638,48 +639,48 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
 
                     {/* Source File Info */}
                     <div className="mb-3">
-                      <p className="text-xs font-semibold text-zinc-200 truncate" title={item.filename}>
+                      <p className="text-xs font-semibold text-gray-800 truncate" title={item.filename}>
                         {item.filename}
                       </p>
-                      <p className="text-[10px] text-zinc-500 truncate mt-0.5" title={item.path}>
+                      <p className="text-xs text-gray-500 truncate mt-0.5" title={item.path}>
                         {item.path}
                       </p>
                     </div>
 
                     {/* Candidate Suggestion / Current Identity Banner */}
                     {item.suggested_person_name ? (
-                      <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 mb-3">
+                      <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 mb-3">
                         <div className="flex items-center justify-between text-[11px] mb-1">
-                          <span className="text-purple-300 font-medium">Suggested Identity:</span>
+                          <span className="text-blue-600 font-medium">Suggested Identity:</span>
                           {item.suggested_similarity != null && (
-                            <span className="text-purple-400 font-bold">
+                            <span className="text-blue-600 font-bold">
                               {Math.round(item.suggested_similarity * 100)}% match
                             </span>
                           )}
                         </div>
-                        <p className="text-xs font-bold text-white truncate mb-2">{item.suggested_person_name}</p>
+                        <p className="text-xs font-bold text-gray-900 truncate mb-2">{item.suggested_person_name}</p>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleConfirmMatch(item.id, item.suggested_person_id || item.person_id)}
-                            className="flex-1 py-1 bg-emerald-600 hover:bg-emerald-500 text-black text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1"
+                            className="flex-1 py-1 bg-brand-950 hover:bg-brand-800 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1"
                           >
                             <span>Confirm</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleRejectMatch(item.id)}
-                            className="flex-1 py-1 bg-white/10 hover:bg-white/20 text-zinc-300 text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1"
+                            className="flex-1 py-1 bg-gray-900/10 hover:bg-gray-900/20 text-gray-700 text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1"
                           >
                             <span>Reject</span>
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="p-2.5 rounded-xl bg-zinc-800/50 border border-white/[0.06] mb-3">
-                        <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-2">
+                      <div className="p-2.5 rounded-xl bg-gray-100/50 border border-gray-200 mb-3">
+                        <div className="flex items-center justify-between text-[11px] text-gray-500 mb-2">
                           <span>Unassigned Face</span>
-                          <span className="text-[10px] text-zinc-500">No match</span>
+                          <span className="text-xs text-gray-500">No match</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -690,7 +691,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                               setCreateDetAliases('');
                               setCreateDetNotes('');
                             }}
-                            className="flex-1 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg transition-colors text-center"
+                            className="flex-1 py-1 bg-brand-950 hover:bg-brand-800 text-white text-xs font-semibold rounded-lg transition-colors text-center"
                           >
                             Create Person
                           </button>
@@ -700,7 +701,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                               setAssignFromDet(item);
                               setAssignTargetPersonId('');
                             }}
-                            className="flex-1 py-1 bg-white/10 hover:bg-white/20 text-zinc-300 text-xs font-medium rounded-lg transition-colors text-center"
+                            className="flex-1 py-1 bg-gray-900/10 hover:bg-gray-900/20 text-gray-700 text-xs font-medium rounded-lg transition-colors text-center"
                           >
                             Assign
                           </button>
@@ -710,11 +711,11 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                   </div>
 
                   {/* Card Bottom Actions */}
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-gray-200">
                     <button
                       type="button"
                       onClick={() => handleOpenPhotoInspector(item.file_id, item.filename, item.id, item.path)}
-                      className="flex-1 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1"
+                      className="flex-1 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 border border-blue-500/30 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1"
                       title="Open full photo and inspect detected faces"
                     >
                       <FigmaIcon name="search" size={12} />
@@ -723,7 +724,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleKeepUnknown(item.id)}
-                      className="px-2.5 py-1.5 bg-white/[0.04] hover:bg-white/10 text-zinc-400 hover:text-white text-xs rounded-lg transition-colors"
+                      className="px-2.5 py-1.5 bg-gray-900/[0.04] hover:bg-gray-900/10 text-gray-500 hover:text-gray-900 text-xs rounded-lg transition-colors"
                       title="Keep as unassigned / unknown"
                     >
                       Keep Unknown
@@ -740,14 +741,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
         /* ── SECTION 2: Assigned People (Known identities) ── */
         <div className="space-y-4 animate-fadeIn">
           {loading ? (
-            <div className="py-20 text-center text-zinc-500 text-sm">Loading people...</div>
+            <div className="py-20 text-center text-gray-500 text-sm">Loading people...</div>
           ) : knownPersons.length === 0 ? (
-            <div className="py-20 text-center space-y-3 bg-zinc-900/20 rounded-2xl border border-white/[0.04]">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-500">
+            <div className="py-20 text-center space-y-3 bg-white rounded-2xl border border-gray-200">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-white border border-gray-200 flex items-center justify-center text-gray-500">
                 <FigmaIcon name="person" size={24} />
               </div>
-              <p className="text-sm font-bold text-white">No Assigned People Yet</p>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+              <p className="text-sm font-bold text-gray-900">No Assigned People Yet</p>
+              <p className="text-xs text-gray-500 max-w-sm mx-auto">
                 Go to the "Review & Unknown" tab to name faces or click "Add Person" with reference photos.
               </p>
             </div>
@@ -756,27 +757,27 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               {knownPersons.map((p) => (
                 <div
                   key={p.id}
-                  className="group relative bg-zinc-900/60 hover:bg-zinc-900 border border-white/[0.08] hover:border-purple-500/30 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
+                  className="group relative bg-white hover:bg-white border border-gray-200 hover:border-blue-500/30 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center gap-3.5 mb-3">
                       {/* Avatar preview using CROPPED FACE */}
-                      <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-zinc-800 border border-white/10 flex-shrink-0 flex items-center justify-center">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center">
                         {renderPersonAvatar(p, 160)}
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-sm font-bold text-white truncate group-hover:text-purple-300 transition-colors">
+                        <h4 className="text-sm font-bold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
                           {p.name}
                         </h4>
-                        <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                        <p className="text-[11px] text-gray-500 truncate mt-0.5">
                           {p.aliases && p.aliases.length > 0 ? `aka ${p.aliases.join(', ')}` : 'Known Person'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500 mb-3">
-                      <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06]">
+                    <div className="flex items-center gap-2 text-[11px] text-gray-500 mb-3">
+                      <span className="px-2 py-0.5 rounded-md bg-gray-900/[0.04] border border-gray-200">
                         {(p as any).photo_count != null
                           ? `${(p as any).photo_count} photos · ${(p as any).doc_count || 0} docs`
                           : `${p.file_count || (p as any).total_files_count || 0} files`}
@@ -784,11 +785,11 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-gray-200">
                     <button
                       type="button"
                       onClick={() => handleOpenProfile(p)}
-                      className="flex-1 py-1.5 bg-white/[0.06] hover:bg-white/10 text-white text-xs font-medium rounded-lg transition-colors text-center"
+                      className="flex-1 py-1.5 bg-gray-900/[0.06] hover:bg-gray-900/10 text-gray-900 text-xs font-medium rounded-lg transition-colors text-center"
                     >
                       View Profile
                     </button>
@@ -798,7 +799,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         setShowMergeModal(p);
                         setMergeTargetId('');
                       }}
-                      className="px-2.5 py-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-lg text-xs transition-colors"
+                      className="px-2.5 py-1.5 text-gray-500 hover:text-gray-900 hover:bg-gray-900/[0.06] rounded-lg text-xs transition-colors"
                       title="Merge identity with another person"
                     >
                       Merge
@@ -815,14 +816,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
         /* ── SECTION 3: Face Clusters ── */
         <div className="space-y-4 animate-fadeIn">
           {loading ? (
-            <div className="py-20 text-center text-zinc-500 text-sm">Loading clusters...</div>
+            <div className="py-20 text-center text-gray-500 text-sm">Loading clusters...</div>
           ) : unknownClusters.length === 0 ? (
-            <div className="py-20 text-center space-y-3 bg-zinc-900/20 rounded-2xl border border-white/[0.04]">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-500">
+            <div className="py-20 text-center space-y-3 bg-white rounded-2xl border border-gray-200">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-white border border-gray-200 flex items-center justify-center text-gray-500">
                 <FigmaIcon name="person" size={24} />
               </div>
-              <p className="text-sm font-bold text-white">No Unnamed Face Clusters</p>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+              <p className="text-sm font-bold text-gray-900">No Unnamed Face Clusters</p>
+              <p className="text-xs text-gray-500 max-w-sm mx-auto">
                 All detected faces have been either identified or remain in the review queue.
               </p>
             </div>
@@ -831,28 +832,28 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               {unknownClusters.map((p) => (
                 <div
                   key={p.id}
-                  className="group relative bg-zinc-900/60 hover:bg-zinc-900 border border-white/[0.08] hover:border-amber-500/30 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
+                  className="group relative bg-white hover:bg-white border border-gray-200 hover:border-amber-500/30 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center gap-3.5 mb-3">
                       {/* Avatar preview using CROPPED FACE of this cluster */}
-                      <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-zinc-800 border-2 border-amber-500/40 flex-shrink-0 flex items-center justify-center">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border-2 border-amber-500/40 flex-shrink-0 flex items-center justify-center">
                         {renderPersonAvatar(p, 160)}
-                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-amber-400 rounded-full border-2 border-zinc-900" title="Unidentified Cluster" />
+                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-amber-400 rounded-full border-2 border-gray-200" title="Unidentified Cluster" />
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-sm font-bold text-white truncate group-hover:text-amber-300 transition-colors">
+                        <h4 className="text-sm font-bold text-gray-900 truncate group-hover:text-amber-700 transition-colors">
                           {p.name}
                         </h4>
-                        <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                        <p className="text-[11px] text-gray-500 truncate mt-0.5">
                           {p.primary_face_detection_id ? `Face #${p.primary_face_detection_id}` : 'Unidentified Cluster'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500 mb-3">
-                      <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06]">
+                    <div className="flex items-center gap-2 text-[11px] text-gray-500 mb-3">
+                      <span className="px-2 py-0.5 rounded-md bg-gray-900/[0.04] border border-gray-200">
                         {(p as any).photo_count != null
                           ? `${(p as any).photo_count} photos · ${(p as any).doc_count || 0} docs`
                           : `${p.file_count || (p as any).total_files_count || 0} files`}
@@ -860,11 +861,11 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-gray-200">
                     <button
                       type="button"
                       onClick={() => handleOpenProfile(p)}
-                      className="flex-1 py-1.5 bg-white/[0.06] hover:bg-white/10 text-white text-xs font-medium rounded-lg transition-colors text-center"
+                      className="flex-1 py-1.5 bg-gray-900/[0.06] hover:bg-gray-900/10 text-gray-900 text-xs font-medium rounded-lg transition-colors text-center"
                       title="View recognized faces in this cluster"
                     >
                       Photos
@@ -875,7 +876,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         setShowNameClusterModal(p);
                         setClusterName('');
                       }}
-                      className="flex-1 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold rounded-lg border border-amber-500/30 transition-colors flex items-center justify-center gap-1"
+                      className="flex-1 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 text-xs font-semibold rounded-lg border border-amber-500/30 transition-colors flex items-center justify-center gap-1"
                     >
                       <span>Name</span>
                     </button>
@@ -890,25 +891,25 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Photo Face Inspector Modal (Open Photo Action) ──────────────── */}
       {inspectPhotoFileId !== null && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-black/85 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-white backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             // Dismiss when clicking the backdrop
             if (e.target === e.currentTarget) setInspectPhotoFileId(null);
           }}
         >
-          <div className="w-full max-w-6xl max-h-[92vh] bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+          <div className="w-full max-w-6xl max-h-[92vh] bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="p-4 border-b border-white/10 flex items-center justify-between bg-zinc-950/70 flex-shrink-0">
+            <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-white flex-shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 border border-blue-500/20">
                   <FigmaIcon name="search" size={18} />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-white truncate">{inspectPhotoFilename}</h3>
-                  <p className="text-xs text-zinc-400 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-gray-900 truncate">{inspectPhotoFilename}</h3>
+                  <p className="text-xs text-gray-500 flex items-center gap-2">
                     <span>{inspectPhotoFaces.length} face{inspectPhotoFaces.length === 1 ? '' : 's'} detected in this image</span>
                     <span>•</span>
-                    <span className="text-emerald-400">Independent Face ID targeting</span>
+                    <span className="text-green-700">Independent Face ID targeting</span>
                   </p>
                 </div>
               </div>
@@ -917,7 +918,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenFile(inspectPhotoPath)}
-                    className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow"
+                    className="px-3 py-1.5 bg-gray-900/10 hover:bg-gray-900/20 text-gray-900 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow"
                     title="Open full image file in Windows default viewer"
                   >
                     <FigmaIcon name="file" size={13} />
@@ -927,7 +928,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectPhotoFileId(null)}
-                  className="px-3.5 py-1.5 bg-white/10 hover:bg-rose-500/25 text-white hover:text-rose-200 border border-white/20 hover:border-rose-500/40 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-lg"
+                  className="px-3.5 py-1.5 bg-gray-900/10 hover:bg-red-500/25 text-gray-900 hover:text-red-600 border border-gray-300 hover:border-red-500/40 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-lg"
                   title="Close Photo Inspector (Esc)"
                 >
                   ✕ <span>Close</span>
@@ -938,26 +939,26 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
             {/* Main Body: Photo on Left, Inspector on Right */}
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
               {/* Photo Container */}
-              <div className="flex-1 bg-black/75 p-4 flex flex-col items-center justify-center overflow-auto relative select-none min-h-[320px]">
+              <div className="flex-1 bg-gray-100 p-4 flex flex-col items-center justify-center overflow-auto relative select-none min-h-[320px]">
                 {photoLoading && !photoError && (
-                  <div className="flex flex-col items-center justify-center gap-3 text-zinc-400 py-16 animate-pulse">
-                    <div className="w-8 h-8 rounded-full border-2 border-purple-500 border-t-transparent animate-spin" />
+                  <div className="flex flex-col items-center justify-center gap-3 text-gray-500 py-16 animate-pulse">
+                    <div className="w-8 h-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
                     <span className="text-xs font-medium">Loading photograph preview...</span>
                   </div>
                 )}
 
                 {photoError ? (
-                  <div className="max-w-md p-6 bg-zinc-900 border border-rose-500/30 rounded-2xl text-center space-y-3 shadow-2xl">
-                    <div className="w-12 h-12 mx-auto rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center font-bold text-lg">
+                  <div className="max-w-md p-6 bg-white border border-red-500/30 rounded-2xl text-center space-y-3 shadow-2xl">
+                    <div className="w-12 h-12 mx-auto rounded-xl bg-red-500/10 text-red-600 border border-red-500/20 flex items-center justify-center font-bold text-lg">
                       !
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-white">Preview Unavailable</h4>
-                      <p className="text-xs text-zinc-400 mt-1">
+                      <h4 className="text-sm font-bold text-gray-900">Preview Unavailable</h4>
+                      <p className="text-xs text-gray-500 mt-1">
                         {photoError}. The image file may have been moved or requires the system viewer.
                       </p>
                       {inspectPhotoPath && (
-                        <p className="text-[11px] font-mono text-zinc-400 mt-2 truncate bg-black/60 px-3 py-1.5 rounded-lg border border-white/10 select-all" title={inspectPhotoPath}>
+                        <p className="text-[11px] font-mono text-gray-500 mt-2 truncate bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200 select-all" title={inspectPhotoPath}>
                           {inspectPhotoPath}
                         </p>
                       )}
@@ -967,7 +968,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenFile(inspectPhotoPath)}
-                          className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl transition-colors shadow-lg"
+                          className="px-4 py-2 bg-brand-950 hover:bg-brand-800 text-white text-xs font-bold rounded-xl transition-colors shadow-lg"
                         >
                           Open with Default Viewer
                         </button>
@@ -978,7 +979,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                           setPhotoError(null);
                           setPhotoLoading(true);
                         }}
-                        className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-zinc-300 text-xs font-medium rounded-xl transition-colors"
+                        className="px-3.5 py-2 bg-gray-900/10 hover:bg-gray-900/20 text-gray-700 text-xs font-medium rounded-xl transition-colors"
                       >
                         Retry
                       </button>
@@ -1025,16 +1026,16 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                             }}
                             className={`absolute transition-all duration-150 cursor-pointer rounded ${
                               isSelected
-                                ? 'border-2 border-emerald-400 bg-emerald-500/25 shadow-[0_0_15px_rgba(16,185,129,0.5)] z-30 ring-2 ring-emerald-300/80'
-                                : 'border-2 border-cyan-400/80 bg-cyan-500/10 hover:border-cyan-300 hover:bg-cyan-500/25 z-10'
+                                ? 'border-2 border-green-400 bg-green-500/25 shadow-[0_0_15px_rgba(16,185,129,0.5)] z-30 ring-2 ring-green-300/80'
+                                : 'border-2 border-blue-400/80 bg-blue-500/10 hover:border-blue-300 hover:bg-blue-500/25 z-10'
                             }`}
                             title={`Click to select Face #${f.id} (${f.person_name || 'Unassigned'})`}
                           >
                             <div
-                              className={`absolute -top-6 left-0 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow pointer-events-none transition-transform ${
+                              className={`absolute -top-6 left-0 px-1.5 py-0.5 rounded text-xs font-bold whitespace-nowrap shadow pointer-events-none transition-transform ${
                                 isSelected
-                                  ? 'bg-emerald-500 text-black scale-105 z-30'
-                                  : 'bg-cyan-600/90 text-white z-10'
+                                  ? 'bg-green-500 text-white scale-105 z-30'
+                                  : 'bg-brand-950/90 text-white z-10'
                               }`}
                             >
                               {isSelected
@@ -1049,8 +1050,8 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
 
                 {/* Bottom Face Strip Selector for Group Photos */}
                 {inspectPhotoFaces.length > 1 && !photoError && (
-                  <div className="w-full mt-3 pt-3 border-t border-white/10 flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
-                    <span className="text-[11px] font-semibold text-zinc-400 whitespace-nowrap pl-1">
+                  <div className="w-full mt-3 pt-3 border-t border-gray-200 flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+                    <span className="text-[11px] font-semibold text-gray-500 whitespace-nowrap pl-1">
                       Faces ({inspectPhotoFaces.length}):
                     </span>
                     {inspectPhotoFaces.map((f) => {
@@ -1062,8 +1063,8 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                           onClick={() => setSelectedDetectionId(f.id)}
                           className={`flex items-center gap-1.5 px-2 py-1 rounded-xl border text-[11px] transition-all flex-shrink-0 ${
                             isSel
-                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 ring-1 ring-emerald-400'
-                              : 'bg-zinc-900 border-white/10 text-zinc-400 hover:text-white hover:border-white/20'
+                              ? 'bg-green-500/20 border-green-400 text-green-700 ring-1 ring-green-400'
+                              : 'bg-white border-gray-200 text-gray-500 hover:text-gray-900 hover:border-gray-300'
                           }`}
                         >
                           <img
@@ -1082,12 +1083,12 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               </div>
 
               {/* Selected Face Inspector Panel */}
-              <div className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-white/10 p-5 bg-zinc-950/80 overflow-y-auto flex flex-col justify-between">
+              <div className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-gray-200 p-5 bg-white overflow-y-auto flex flex-col justify-between">
                 {(() => {
                   const activeFace = inspectPhotoFaces.find((f) => f.id === selectedDetectionId) || inspectPhotoFaces[0];
                   if (!activeFace) {
                     return (
-                      <div className="py-10 text-center text-zinc-500 text-xs">
+                      <div className="py-10 text-center text-gray-500 text-xs">
                         No face detected or selected in this photo.
                       </div>
                     );
@@ -1099,18 +1100,18 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         <img
                           src={apiClient.getFaceCropUrl(activeFace.id)}
                           alt={`Face #${activeFace.id}`}
-                          className="w-16 h-16 rounded-xl object-cover border-2 border-emerald-400 shadow-lg flex-shrink-0"
+                          className="w-16 h-16 rounded-xl object-cover border-2 border-green-400 shadow-lg flex-shrink-0"
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-green-500/20 text-green-700 border border-green-500/30 text-xs font-bold">
                               Face #{activeFace.id}
                             </span>
                           </div>
-                          <p className="text-sm font-bold text-white truncate mt-1">
+                          <p className="text-sm font-bold text-gray-900 truncate mt-1">
                             {activeFace.person_name || 'Unassigned Identity'}
                           </p>
-                          <p className="text-[11px] text-zinc-400 truncate">
+                          <p className="text-[11px] text-gray-500 truncate">
                             {activeFace.is_cluster ? 'In Unknown Cluster' : activeFace.person_name ? 'Known Person' : 'No Identity Linked'}
                           </p>
                         </div>
@@ -1118,27 +1119,27 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
 
                       {/* Metrics */}
                       <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="p-2 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                          <span className="text-zinc-500 block">Quality</span>
-                          <span className="text-white font-bold">
+                        <div className="p-2 rounded-xl bg-gray-900/[0.03] border border-gray-200">
+                          <span className="text-gray-500 block">Quality</span>
+                          <span className="text-gray-900 font-bold">
                             {activeFace.face_quality != null ? `${Math.round(activeFace.face_quality * 100)}%` : 'N/A'}
                           </span>
                         </div>
-                        <div className="p-2 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                          <span className="text-zinc-500 block">Confidence</span>
-                          <span className="text-white font-bold">
+                        <div className="p-2 rounded-xl bg-gray-900/[0.03] border border-gray-200">
+                          <span className="text-gray-500 block">Confidence</span>
+                          <span className="text-gray-900 font-bold">
                             {Math.round(activeFace.confidence * 100)}%
                           </span>
                         </div>
                       </div>
 
                       {/* Group photo notice */}
-                      <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[11px] leading-relaxed">
+                      <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 text-[11px] leading-relaxed">
                         <strong>Group photo isolation:</strong> Any naming or assignment applies strictly to <strong>Face #{activeFace.id}</strong>. Other faces in this photo will not be affected.
                       </div>
 
                       {/* Actions for this face */}
-                      <div className="space-y-2 pt-2 border-t border-white/10">
+                      <div className="space-y-2 pt-2 border-t border-gray-200">
                         <button
                           type="button"
                           onClick={() => {
@@ -1147,7 +1148,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                             setCreateDetAliases('');
                             setCreateDetNotes('');
                           }}
-                          className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl transition-colors shadow-lg shadow-purple-950/40 text-center"
+                          className="w-full py-2 bg-brand-950 hover:bg-brand-800 text-white text-xs font-semibold rounded-xl transition-colors shadow-lg shadow-gray-900/10 text-center"
                         >
                           Create Person from Face #{activeFace.id}
                         </button>
@@ -1158,7 +1159,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                             setAssignFromDet(activeFace);
                             setAssignTargetPersonId('');
                           }}
-                          className="w-full py-2 bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-semibold rounded-xl transition-colors text-center"
+                          className="w-full py-2 bg-gray-900/10 hover:bg-gray-900/15 text-gray-800 text-xs font-semibold rounded-xl transition-colors text-center"
                         >
                           Assign to Existing Person
                         </button>
@@ -1166,11 +1167,11 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         {(activeFace.person_name || activeFace.suggested_person_name) && (
                           <div className="space-y-2 pt-1">
                             {!activeFace.person_name && activeFace.suggested_person_name && (
-                              <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs">
-                                <span className="text-purple-300 font-medium">Suggested Identity: </span>
-                                <span className="text-white font-bold">{activeFace.suggested_person_name}</span>
+                              <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs">
+                                <span className="text-blue-600 font-medium">Suggested Identity: </span>
+                                <span className="text-gray-900 font-bold">{activeFace.suggested_person_name}</span>
                                 {activeFace.suggested_similarity != null && (
-                                  <span className="text-purple-400 font-bold ml-1.5">
+                                  <span className="text-blue-600 font-bold ml-1.5">
                                     ({Math.round(activeFace.suggested_similarity * 100)}% match)
                                   </span>
                                 )}
@@ -1180,14 +1181,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleConfirmMatch(activeFace.id, activeFace.person_id || activeFace.suggested_person_id)}
-                                className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-black text-xs font-bold rounded-lg transition-colors"
+                                className="flex-1 py-1.5 bg-brand-950 hover:bg-brand-800 text-white text-xs font-bold rounded-lg transition-colors"
                               >
                                 Confirm Match
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRejectMatch(activeFace.id)}
-                                className="flex-1 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold rounded-lg transition-colors"
+                                className="flex-1 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-600 text-xs font-semibold rounded-lg transition-colors"
                               >
                                 Unlink / Reject
                               </button>
@@ -1198,7 +1199,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleKeepUnknown(activeFace.id)}
-                          className="w-full py-1.5 text-xs text-zinc-400 hover:text-white transition-colors"
+                          className="w-full py-1.5 text-xs text-gray-500 hover:text-gray-900 transition-colors"
                         >
                           Keep as Unknown
                         </button>
@@ -1206,8 +1207,8 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
 
                       {/* Switch between faces in photo */}
                       {inspectPhotoFaces.length > 1 && (
-                        <div className="pt-3 border-t border-white/10">
-                          <span className="text-[11px] font-medium text-zinc-400 block mb-2">
+                        <div className="pt-3 border-t border-gray-200">
+                          <span className="text-[11px] font-medium text-gray-500 block mb-2">
                             All faces in this photo ({inspectPhotoFaces.length}):
                           </span>
                           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -1218,8 +1219,8 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                                 onClick={() => setSelectedDetectionId(f.id)}
                                 className={`relative w-10 h-10 rounded-lg overflow-hidden border flex-shrink-0 transition-all ${
                                   f.id === selectedDetectionId
-                                    ? 'border-emerald-400 ring-2 ring-emerald-400/50 scale-105'
-                                    : 'border-white/10 opacity-70 hover:opacity-100'
+                                    ? 'border-green-400 ring-2 ring-green-400/50 scale-105'
+                                    : 'border-gray-200 opacity-70 hover:opacity-100'
                                 }`}
                                 title={`Select Face #${f.id}`}
                               >
@@ -1245,32 +1246,32 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Person Profile Drawer ────────────────────────────────────────── */}
       {selectedPerson && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex justify-end bg-gray-100 backdrop-blur-sm animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedPerson(null);
           }}
         >
-          <div className="w-full max-w-2xl bg-zinc-900 border-l border-white/10 h-full p-6 overflow-y-auto space-y-6 shadow-2xl flex flex-col justify-between">
+          <div className="w-full max-w-2xl bg-white border-l border-gray-200 h-full p-6 overflow-y-auto space-y-6 shadow-2xl flex flex-col justify-between">
             <div>
-              <div className="flex items-start justify-between pb-4 border-b border-white/10">
+              <div className="flex items-start justify-between pb-4 border-b border-gray-200">
                 <div className="flex items-center gap-4">
                   {/* Drawer Avatar using CROPPED FACE */}
-                  <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-zinc-800 border-2 border-purple-400/50 flex-shrink-0 flex items-center justify-center shadow-lg">
+                  <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-gray-100 border-2 border-blue-400/50 flex-shrink-0 flex items-center justify-center shadow-lg">
                     {renderPersonAvatar(selectedPerson, 240)}
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white">{selectedPerson.name}</h3>
+                    <h3 className="text-lg font-bold text-gray-900">{selectedPerson.name}</h3>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="text-xs text-zinc-400">
+                      <span className="text-xs text-gray-500">
                         {selectedPerson.is_cluster ? 'Auto-clustered Face Identity' : 'Confirmed Identity'}
                       </span>
                       {selectedPerson.primary_face_detection_id && (
-                        <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                        <span className="text-xs text-green-700 bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/20">
                           Face #{selectedPerson.primary_face_detection_id}
                         </span>
                       )}
                       {selectedPerson.aliases && selectedPerson.aliases.length > 0 && (
-                        <span className="text-xs text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
+                        <span className="text-xs text-blue-600 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
                           aka {selectedPerson.aliases.join(', ')}
                         </span>
                       )}
@@ -1286,7 +1287,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                         setShowNameClusterModal(selectedPerson);
                         setClusterName('');
                       }}
-                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-lg shadow-amber-950/30"
+                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-lg shadow-gray-900/10"
                     >
                       <span>Name This Person</span>
                     </button>
@@ -1301,7 +1302,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                           setEditNotes(selectedPerson.notes || '');
                           setShowEditModal(true);
                         }}
-                        className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-medium rounded-xl transition-colors"
+                        className="px-3 py-1.5 bg-gray-900/5 hover:bg-gray-900/10 text-gray-700 text-xs font-medium rounded-xl transition-colors"
                       >
                         Edit Info
                       </button>
@@ -1313,7 +1314,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                           setAddRefPhotoPath('');
                           setAddRefFeedback('');
                         }}
-                        className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium rounded-xl transition-colors flex items-center gap-1"
+                        className="px-3 py-1.5 bg-green-500/10 hover:bg-green-500/20 text-green-700 border border-green-500/30 text-xs font-medium rounded-xl transition-colors flex items-center gap-1"
                         title="Enrol additional reference photos for this person"
                       >
                         <FigmaIcon name="plus" size={12} />
@@ -1328,7 +1329,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                       onSearchPerson(selectedPerson.name);
                       setSelectedPerson(null);
                     }}
-                    className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors"
+                    className="px-3 py-1.5 bg-brand-950 hover:bg-brand-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors"
                   >
                     <FigmaIcon name="search" size={13} />
                     <span>Search Files</span>
@@ -1336,21 +1337,21 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowSplitModal(selectedPerson)}
-                    className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-medium rounded-xl transition-colors"
+                    className="px-3 py-1.5 bg-gray-900/5 hover:bg-gray-900/10 text-gray-700 text-xs font-medium rounded-xl transition-colors"
                   >
                     Split
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeletePerson(selectedPerson.id)}
-                    className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium rounded-xl transition-colors"
+                    className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-600 text-xs font-medium rounded-xl transition-colors"
                   >
                     Delete
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedPerson(null)}
-                    className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors ml-2"
+                    className="w-8 h-8 rounded-lg bg-gray-900/5 hover:bg-gray-900/10 text-gray-500 hover:text-gray-900 flex items-center justify-center transition-colors ml-2"
                   >
                     ✕
                   </button>
@@ -1358,7 +1359,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               </div>
 
               {selectedPerson.notes && (
-                <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl text-xs text-zinc-300 mt-4">
+                <div className="p-3 bg-gray-900/[0.02] border border-gray-200 rounded-xl text-xs text-gray-700 mt-4">
                   {selectedPerson.notes}
                 </div>
               )}
@@ -1366,10 +1367,10 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               {/* Linked Files Section */}
               <div className="space-y-3 mt-6">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                     Associated Files ({selectedPerson.files?.length || 0})
                   </h4>
-                  <div className="flex items-center gap-3 text-xs text-zinc-500">
+                  <div className="flex items-center gap-3 text-xs text-gray-500">
                     <span>{selectedPerson.photo_count || 0} photos</span>
                     <span>•</span>
                     <span>{selectedPerson.doc_count || 0} documents</span>
@@ -1377,7 +1378,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 </div>
 
                 {(!selectedPerson.files || selectedPerson.files.length === 0) ? (
-                  <div className="py-12 text-center text-zinc-500 text-xs">
+                  <div className="py-12 text-center text-gray-500 text-xs">
                     No files currently linked to this identity.
                   </div>
                 ) : (
@@ -1388,12 +1389,12 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                       return (
                         <div
                           key={file.id || file.file_id}
-                          className="group flex items-center justify-between p-3 rounded-xl bg-zinc-800/40 hover:bg-zinc-800 border border-white/[0.04] hover:border-white/10 transition-colors"
+                          className="group flex items-center justify-between p-3 rounded-xl bg-gray-100/40 hover:bg-gray-100 border border-gray-200 hover:border-gray-200 transition-colors"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {/* Image preview thumbnail */}
                             {['.jpg', '.jpeg', '.png', '.webp'].includes((file.extension || '').toLowerCase()) ? (
-                              <div className="w-9 h-9 rounded-lg overflow-hidden bg-zinc-900 border border-white/10 flex-shrink-0">
+                              <div className="w-9 h-9 rounded-lg overflow-hidden bg-white border border-gray-200 flex-shrink-0">
                                 <img
                                   src={apiClient.getThumbnailUrl(fileId, 120)}
                                   alt={file.filename}
@@ -1404,25 +1405,25 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                                 />
                               </div>
                             ) : (
-                              <div className="w-9 h-9 rounded-lg bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-500 flex-shrink-0">
+                              <div className="w-9 h-9 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-gray-500 flex-shrink-0">
                                 <FigmaIcon name="file" size={16} />
                               </div>
                             )}
 
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-zinc-200 truncate group-hover:text-purple-300 transition-colors">
+                              <p className="text-xs font-semibold text-gray-800 truncate group-hover:text-blue-600 transition-colors">
                                 {file.filename}
                               </p>
                               <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-[10px] text-zinc-500 uppercase tracking-wider">
+                                <span className="text-xs text-gray-500 uppercase tracking-wider">
                                   {file.link_type} match
                                 </span>
-                                <span className="text-[10px] text-zinc-500">•</span>
-                                <span className="text-[10px] text-purple-400 font-medium">
+                                <span className="text-xs text-gray-500">•</span>
+                                <span className="text-xs text-blue-600 font-medium">
                                   {confPct}% confidence
                                 </span>
                                 {file.is_confirmed && (
-                                  <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded border border-emerald-500/20">
+                                  <span className="text-xs text-green-700 bg-green-500/10 px-1.5 py-0.2 rounded border border-green-500/20">
                                     Confirmed
                                   </span>
                                 )}
@@ -1435,7 +1436,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleOpenPhotoInspector(fileId, file.filename, selectedPerson.primary_face_detection_id || undefined, file.path)}
-                                className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-medium rounded-lg transition-colors flex items-center gap-1"
+                                className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 border border-blue-500/30 text-xs font-medium rounded-lg transition-colors flex items-center gap-1"
                                 title="Inspect face bounding boxes"
                               >
                                 <FigmaIcon name="search" size={11} />
@@ -1445,7 +1446,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenFile(file.path)}
-                              className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 text-xs text-zinc-300 rounded-lg transition-colors"
+                              className="px-2.5 py-1.5 bg-gray-900/5 hover:bg-gray-900/10 text-xs text-gray-700 rounded-lg transition-colors"
                             >
                               Open
                             </button>
@@ -1458,12 +1459,12 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs text-zinc-500">
+            <div className="pt-4 border-t border-gray-200 flex items-center justify-between text-xs text-gray-500">
               <span>Local Profile ID: #{selectedPerson.id}</span>
               <button
                 type="button"
                 onClick={() => setSelectedPerson(null)}
-                className="text-zinc-400 hover:text-white"
+                className="text-gray-500 hover:text-gray-900"
               >
                 Close Drawer
               </button>
@@ -1475,69 +1476,69 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Add Person Profile Modal ─────────────────────────────────────── */}
       {showAddModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddModal(false);
           }}
         >
-          <div className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
-            <h3 className="text-base font-bold text-white mb-1">Add Person Profile</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
+            <h3 className="text-base font-bold text-gray-900 mb-1">Add Person Profile</h3>
+            <p className="text-xs text-gray-500 mb-4">
               Enrol reference photos to train local SFace face recognition.
             </p>
 
             {actionError && (
-              <div className="p-2.5 mb-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400">
+              <div className="p-2.5 mb-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-600">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleCreatePerson} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Full Name *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Full Name *</label>
                 <input
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g. Raghul"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Aliases (comma-separated)</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Aliases (comma-separated)</label>
                 <input
                   type="text"
                   value={newAliases}
                   onChange={(e) => setNewAliases(e.target.value)}
                   placeholder="e.g. Rahul, Bro, Alex"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Reference Photo Paths (one per line)</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Reference Photo Paths (one per line)</label>
                 <textarea
                   value={refPhotos}
                   onChange={(e) => setRefPhotos(e.target.value)}
                   placeholder="C:\Users\space\Photos\raghul_portrait.jpg"
                   rows={3}
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500 font-mono text-[11px]"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500 font-mono text-[11px]"
                 />
-                <p className="text-[11px] text-zinc-500 mt-1">
+                <p className="text-[11px] text-gray-500 mt-1">
                   Reference photos are embedded locally via SFace. Group photos are guarded: only clear, primary faces are enrolled.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Notes / Relationship</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Notes / Relationship</label>
                 <input
                   type="text"
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   placeholder="e.g. Colleague, brother"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -1545,14 +1546,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!newName.trim()}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
                 >
                   Create Person
                 </button>
@@ -1565,21 +1566,21 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Create Person from Detection Modal ──────────────────────────── */}
       {createFromDet && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setCreateFromDet(null);
           }}
         >
-          <div className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
             <div className="flex items-center gap-3 mb-4">
               <img
                 src={apiClient.getFaceCropUrl(createFromDet.id)}
                 alt={`Face #${createFromDet.id}`}
-                className="w-14 h-14 rounded-xl object-cover border-2 border-purple-400"
+                className="w-14 h-14 rounded-xl object-cover border-2 border-blue-400"
               />
               <div>
-                <h3 className="text-base font-bold text-white">Create Person from Face #{createFromDet.id}</h3>
-                <p className="text-xs text-zinc-400">
+                <h3 className="text-base font-bold text-gray-900">Create Person from Face #{createFromDet.id}</h3>
+                <p className="text-xs text-gray-500">
                   This face embedding will become the primary reference photo.
                 </p>
               </div>
@@ -1587,37 +1588,37 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
 
             <form onSubmit={handleCreatePersonFromDetSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Name *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Name *</label>
                 <input
                   type="text"
                   value={createDetName}
                   onChange={(e) => setCreateDetName(e.target.value)}
                   placeholder="e.g. Raghul"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                   required
                   autoFocus
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Aliases (comma-separated)</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Aliases (comma-separated)</label>
                 <input
                   type="text"
                   value={createDetAliases}
                   onChange={(e) => setCreateDetAliases(e.target.value)}
                   placeholder="e.g. Rahul, Bro"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Notes / Info</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Notes / Info</label>
                 <textarea
                   value={createDetNotes}
                   onChange={(e) => setCreateDetNotes(e.target.value)}
                   placeholder="Additional context or notes..."
                   rows={2}
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -1625,14 +1626,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setCreateFromDet(null)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!createDetName.trim()}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
                 >
                   Create Person
                 </button>
@@ -1645,12 +1646,12 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Assign Existing Person to Face Modal ────────────────────────── */}
       {assignFromDet && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setAssignFromDet(null);
           }}
         >
-          <div className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
             <div className="flex items-center gap-3 mb-4">
               <img
                 src={apiClient.getFaceCropUrl(assignFromDet.id)}
@@ -1658,8 +1659,8 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 className="w-14 h-14 rounded-xl object-cover border-2 border-blue-400"
               />
               <div>
-                <h3 className="text-base font-bold text-white">Assign Face #{assignFromDet.id}</h3>
-                <p className="text-xs text-zinc-400">
+                <h3 className="text-base font-bold text-gray-900">Assign Face #{assignFromDet.id}</h3>
+                <p className="text-xs text-gray-500">
                   Select an existing known identity to link this face detection to.
                 </p>
               </div>
@@ -1667,11 +1668,11 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
 
             <form onSubmit={handleAssignPersonToDetSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Select Person *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Select Person *</label>
                 <select
                   value={assignTargetPersonId}
                   onChange={(e) => setAssignTargetPersonId(e.target.value ? Number(e.target.value) : '')}
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-blue-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                   required
                 >
                   <option value="">Select a known person...</option>
@@ -1687,14 +1688,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setAssignFromDet(null)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!assignTargetPersonId}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
                 >
                   Assign Person
                 </button>
@@ -1707,36 +1708,52 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Add Reference Photo Modal ────────────────────────────────────── */}
       {showAddRefModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddRefModal(null);
           }}
         >
-          <div className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
-            <h3 className="text-base font-bold text-white mb-1">Add Reference Photo</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
+            <h3 className="text-base font-bold text-gray-900 mb-1">Add Reference Photo</h3>
+            <p className="text-xs text-gray-500 mb-4">
               Add an additional reference photo for <strong>{showAddRefModal.name}</strong> to improve recognition across diverse poses and lighting.
             </p>
 
             {addRefFeedback && (
-              <div className="p-2.5 mb-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs rounded-xl">
+              <div className="p-2.5 mb-3 bg-green-500/10 border border-green-500/20 text-green-700 text-xs rounded-xl">
                 {addRefFeedback}
               </div>
             )}
 
             <form onSubmit={handleAddRefPhotoSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Photo File Path *</label>
-                <input
-                  type="text"
-                  value={addRefPhotoPath}
-                  onChange={(e) => setAddRefPhotoPath(e.target.value)}
-                  placeholder="C:\Users\...\portrait.jpg"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-500"
-                  required
-                  autoFocus
-                />
-                <p className="text-[11px] text-zinc-500 mt-1">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Photo File Path *</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={addRefPhotoPath}
+                    onChange={(e) => setAddRefPhotoPath(e.target.value)}
+                    placeholder="C:\Users\...\portrait.jpg"
+                    className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-green-500"
+                    required
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary shrink-0"
+                    onClick={async () => {
+                      try {
+                        const chosen = await pickImage();
+                        if (chosen) setAddRefPhotoPath(chosen);
+                      } catch (err) {
+                        setAddRefFeedback(err instanceof Error ? err.message : 'Could not open the photo picker');
+                      }
+                    }}
+                  >
+                    Browse…
+                  </button>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-1">
                   Path to an image containing a clear face. If multiple faces exist, the primary face will be selected.
                 </p>
               </div>
@@ -1745,14 +1762,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddRefModal(null)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Done
                 </button>
                 <button
                   type="submit"
                   disabled={!addRefPhotoPath.trim()}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-black text-xs font-bold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl"
                 >
                   Add Reference Photo
                 </button>
@@ -1765,19 +1782,19 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Name Face Cluster Modal (shows CROPPED FACE of that person!) ─── */}
       {showNameClusterModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowNameClusterModal(null);
           }}
         >
-          <div className="w-full max-w-sm bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
+          <div className="w-full max-w-sm bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
             <div className="flex items-center gap-3.5 mb-4">
-              <div className="w-14 h-14 rounded-xl overflow-hidden bg-zinc-800 border-2 border-amber-400 flex-shrink-0 flex items-center justify-center shadow-lg">
+              <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-100 border-2 border-amber-500 flex-shrink-0 flex items-center justify-center shadow-lg">
                 {renderPersonAvatar(showNameClusterModal, 160)}
               </div>
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-white">Name This Person</h3>
-                <p className="text-xs text-zinc-400">
+                <h3 className="text-base font-bold text-gray-900">Name This Person</h3>
+                <p className="text-xs text-gray-500">
                   {showNameClusterModal.primary_face_detection_id
                     ? `Assign identity to Face #${showNameClusterModal.primary_face_detection_id}`
                     : `Assign identity to ${showNameClusterModal.name}`}
@@ -1786,20 +1803,20 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
             </div>
 
             {actionError && (
-              <div className="p-2.5 mb-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400">
+              <div className="p-2.5 mb-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-600">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleNameCluster} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Person Name *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Person Name *</label>
                 <input
                   type="text"
                   value={clusterName}
                   onChange={(e) => setClusterName(e.target.value)}
                   placeholder="e.g. Arun Kumar"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-amber-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-amber-500"
                   required
                   autoFocus
                 />
@@ -1809,14 +1826,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowNameClusterModal(null)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!clusterName.trim()}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 text-xs font-bold rounded-xl shadow-lg shadow-amber-950/40"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-gray-900/10"
                 >
                   Save Person
                 </button>
@@ -1829,30 +1846,30 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Merge Identities Modal ───────────────────────────────────────── */}
       {showMergeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowMergeModal(null);
           }}
         >
-          <div className="w-full max-w-sm bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
-            <h3 className="text-base font-bold text-white mb-1">Merge Person Profiles</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+          <div className="w-full max-w-sm bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
+            <h3 className="text-base font-bold text-gray-900 mb-1">Merge Person Profiles</h3>
+            <p className="text-xs text-gray-500 mb-4">
               Merge all photos and embeddings of <strong>{showMergeModal.name}</strong> into another identity.
             </p>
 
             {actionError && (
-              <div className="p-2.5 mb-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400">
+              <div className="p-2.5 mb-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-600">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleMerge} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Merge Into Target Person *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Merge Into Target Person *</label>
                 <select
                   value={mergeTargetId}
                   onChange={(e) => setMergeTargetId(e.target.value ? Number(e.target.value) : '')}
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                   required
                 >
                   <option value="">Select target person...</option>
@@ -1870,14 +1887,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMergeModal(null)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!mergeTargetId}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
                 >
                   Confirm Merge
                 </button>
@@ -1890,46 +1907,46 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Split Person Modal ───────────────────────────────────────────── */}
       {showSplitModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowSplitModal(null);
           }}
         >
-          <div className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
-            <h3 className="text-base font-bold text-white mb-1">Split Identity Profile</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
+            <h3 className="text-base font-bold text-gray-900 mb-1">Split Identity Profile</h3>
+            <p className="text-xs text-gray-500 mb-4">
               Separate selected photos from <strong>{showSplitModal.name}</strong> into a brand new person.
             </p>
 
             {actionError && (
-              <div className="p-2.5 mb-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400">
+              <div className="p-2.5 mb-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-600">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleSplit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">New Person Name *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">New Person Name *</label>
                 <input
                   type="text"
                   value={splitNewName}
                   onChange={(e) => setSplitNewName(e.target.value)}
                   placeholder="e.g. Senthil Kumar"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                   required
                   autoFocus
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Select Files to Move to New Person</label>
-                <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 bg-black/40 border border-white/10 rounded-xl">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Select Files to Move to New Person</label>
+                <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 bg-gray-100 border border-gray-200 rounded-xl">
                   {showSplitModal.files?.map((f) => {
                     const fid = f.file_id || f.id;
                     return (
                       <label
                         key={fid}
-                        className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white/5 cursor-pointer text-xs"
+                        className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-gray-900/5 cursor-pointer text-xs"
                       >
                         <input
                           type="checkbox"
@@ -1941,9 +1958,9 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                               setSplitSelectedFiles(splitSelectedFiles.filter((id) => id !== fid));
                             }
                           }}
-                          className="rounded border-white/20 bg-zinc-800 text-purple-600 focus:ring-purple-500"
+                          className="rounded border-gray-300 bg-gray-100 text-blue-600 focus:ring-blue-500"
                         />
-                        <span className="text-zinc-200 truncate">{f.filename}</span>
+                        <span className="text-gray-800 truncate">{f.filename}</span>
                       </label>
                     );
                   })}
@@ -1954,14 +1971,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowSplitModal(null)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!splitNewName.trim() || splitSelectedFiles.length === 0}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
                 >
                   Create Separate Profile
                 </button>
@@ -1974,54 +1991,54 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
       {/* ── Edit Person Identity Modal ───────────────────────────────────── */}
       {showEditModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-100 backdrop-blur-md animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowEditModal(false);
           }}
         >
-          <div className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 shadow-2xl relative">
-            <h3 className="text-base font-bold text-white mb-1">Edit Person Profile</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-6 shadow-2xl relative">
+            <h3 className="text-base font-bold text-gray-900 mb-1">Edit Person Profile</h3>
+            <p className="text-xs text-gray-500 mb-4">
               Update name, aliases, or background information for this identity.
             </p>
 
             {actionError && (
-              <div className="p-2.5 mb-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400">
+              <div className="p-2.5 mb-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-600">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleUpdatePerson} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Name *</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Name *</label>
                 <input
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Aliases (comma-separated)</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Aliases (comma-separated)</label>
                 <input
                   type="text"
                   value={editAliases}
                   onChange={(e) => setEditAliases(e.target.value)}
                   placeholder="e.g. Bro, Alex, Shorty"
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Notes / Info</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Notes / Info</label>
                 <textarea
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
                   placeholder="Additional context or notes..."
                   rows={3}
-                  className="w-full px-3.5 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
+                  className="w-full px-3.5 py-2 bg-gray-100 border border-gray-200 rounded-xl text-gray-900 text-xs focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -2029,14 +2046,14 @@ export const PersonsView: React.FC<PersonsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
-                  className="px-3.5 py-2 text-xs text-zinc-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-gray-500 hover:text-gray-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!editName.trim()}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-brand-950 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
                 >
                   Save Profile
                 </button>

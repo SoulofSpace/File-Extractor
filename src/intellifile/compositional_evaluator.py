@@ -207,7 +207,16 @@ class CompositionalEvaluator:
             active_scores.append(bound_attribute_match if query.bound_pairs else attribute_match)
 
         if not active_scores:
-            active_scores = [1.0]
+            # The query names no visual roles (e.g. "electricity bill"), so
+            # there is nothing to confirm: stay neutral instead of awarding
+            # every described photo a perfect visual match.
+            return CompositionalMatchScore(
+                subject_match=0.0, attribute_match=0.0, clothing_match=0.0,
+                object_match=0.0, action_match=0.0, relationship_match=0.0,
+                scene_match=0.0, bound_attribute_match=0.0,
+                coordination_score=0.0, contradiction_penalty=contradiction_penalty,
+                vlm_score=0.0, explanation="Query has no visual roles (neutral)",
+            )
 
         avg_match = sum(active_scores) / len(active_scores)
         coordination_score = avg_match ** 2

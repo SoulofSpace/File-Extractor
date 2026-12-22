@@ -79,13 +79,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title={isCollapsed ? item.label : undefined}
         className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs transition-all duration-150 select-none group relative ${
           isActive
-            ? 'bg-black text-white font-semibold shadow-lg ring-1 ring-black/40 scale-[1.02]'
-            : 'bg-black/10 hover:bg-black text-zinc-900 hover:text-white font-medium hover:shadow-md'
+            ? 'bg-white text-gray-900 font-semibold shadow-lg ring-1 ring-gray-200 scale-[1.02]'
+            : 'bg-gray-100 hover:bg-white text-white hover:text-gray-900 font-medium hover:shadow-md'
         } ${isCollapsed ? 'justify-center px-0' : ''}`}
       >
         <Icon
           className={`w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110 ${
-            isActive ? 'text-white' : 'text-zinc-800 group-hover:text-white'
+            isActive ? 'text-gray-900' : 'text-gray-200 group-hover:text-gray-900'
           }`}
         />
         {!isCollapsed && <span className="truncate">{item.label}</span>}
@@ -100,18 +100,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       }`}
     >
       {/* 1. Top Island: Brand / Logo Card (Direct from Reference Image) */}
-      <div className="w-full rounded-3xl bg-gradient-to-r from-[#9ca3af] via-[#e2e8f0] to-[#ffffff] p-3.5 shadow-[0_12px_30px_rgba(0,0,0,0.5)] border border-white/60 flex items-center justify-between shrink-0">
+      <div className="w-full rounded-3xl bg-white p-3.5 shadow-[0_12px_30px_rgba(0,0,0,0.5)] border border-brand-950 flex items-center justify-between shrink-0">
         {!isCollapsed ? (
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-full bg-black flex items-center justify-center text-white font-black text-xs shadow-md shrink-0">
+            <div className="w-7 h-7 rounded-full bg-white flex items-center justify-center text-gray-900 font-black text-xs shadow-md shrink-0">
               X
             </div>
-            <span className="font-extrabold tracking-wider text-xs text-black uppercase truncate">
+            <span className="font-extrabold tracking-wider text-xs text-white uppercase truncate">
               FILE XTRACTOR
             </span>
           </div>
         ) : (
-          <div className="w-8 h-8 mx-auto rounded-full bg-black flex items-center justify-center text-white font-black text-xs shadow-md">
+          <div className="w-8 h-8 mx-auto rounded-full bg-white flex items-center justify-center text-gray-900 font-black text-xs shadow-md">
             X
           </div>
         )}
@@ -119,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onToggleCollapse}
-          className={`p-1.5 rounded-full bg-black/10 hover:bg-black text-black hover:text-white transition-colors ${
+          className={`p-1.5 rounded-full bg-gray-100 hover:bg-white text-white hover:text-gray-900 transition-colors ${
             isCollapsed ? 'hidden' : 'block'
           }`}
           title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
@@ -129,7 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* 2. Main Sidebar Island: Navigation Card (Direct from Reference Image) */}
-      <div className="flex-1 w-full rounded-3xl bg-gradient-to-b from-[#9ca3af] via-[#e2e8f0] to-[#ffffff] p-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)] border border-white/60 flex flex-col justify-between overflow-hidden">
+      <div className="flex-1 w-full rounded-3xl bg-white p-3 shadow-[0_16px_40px_rgba(0,0,0,0.55)] border border-brand-950 flex flex-col justify-between overflow-hidden">
         {/* Navigation Items Scroll Area */}
         <div className="space-y-4 overflow-y-auto pr-0.5">
           {/* Main Group */}
@@ -138,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Library Group */}
           <div>
             {!isCollapsed && (
-              <span className="px-3 text-[10px] font-bold text-zinc-700 uppercase tracking-wider block mb-1.5 font-mono">
+              <span className="px-3 text-xs font-bold text-gray-300 uppercase tracking-wider block mb-1.5 font-mono">
                 Library
               </span>
             )}
@@ -148,7 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* System Group */}
           <div>
             {!isCollapsed && (
-              <span className="px-3 text-[10px] font-bold text-zinc-700 uppercase tracking-wider block mb-1.5 font-mono">
+              <span className="px-3 text-xs font-bold text-gray-300 uppercase tracking-wider block mb-1.5 font-mono">
                 System
               </span>
             )}
@@ -157,23 +157,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Bottom Island Status / Expand Button */}
-        <div className="pt-2 border-t border-black/10 shrink-0">
+        <div className="pt-2 border-t border-gray-200 shrink-0">
           {isCollapsed ? (
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="w-full flex justify-center p-2 rounded-2xl bg-black text-white hover:bg-zinc-800 transition-colors shadow-sm"
+              className="w-full flex justify-center p-2 rounded-2xl bg-white text-gray-900 hover:bg-gray-100 transition-colors shadow-sm"
               title="Expand Sidebar"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
-            <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-black text-white text-xs font-mono shadow-md">
+            <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-white text-gray-900 text-xs font-mono shadow-md">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
                 <span className="text-[11px] font-medium">Ready</span>
               </div>
-              <span className="text-[10px] text-zinc-400">{totalIndexedFiles} files</span>
+              <span className="text-xs text-gray-500">{totalIndexedFiles} files</span>
             </div>
           )}
         </div>

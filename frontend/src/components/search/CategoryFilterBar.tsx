@@ -57,8 +57,8 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
             <div
               className={`flex items-center rounded-xl text-xs font-medium border transition-all duration-150 ${
                 isCurrent || hasActiveSub
-                  ? 'bg-white/15 text-white border-white/30 shadow-[0_2px_12px_rgba(255,255,255,0.06)]'
-                  : 'bg-white/[0.04] text-zinc-300 border-white/[0.08] hover:bg-white/[0.08] hover:text-white'
+                  ? 'bg-gray-900/15 text-gray-900 border-gray-400 shadow-[0_2px_12px_rgba(255,255,255,0.06)]'
+                  : 'bg-gray-900/[0.04] text-gray-700 border-gray-200 hover:bg-gray-900/[0.08] hover:text-gray-900'
               }`}
             >
               {/* Category Main Button */}
@@ -73,7 +73,7 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
                 {getIcon(cat.iconName)}
                 <span>{cat.label}</span>
                 {hasActiveSub && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
                 )}
               </button>
 
@@ -85,8 +85,8 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
                     e.stopPropagation();
                     setOpenPopoverId(isPopoverOpen ? null : cat.id);
                   }}
-                  className={`px-1.5 py-1.5 border-l border-white/[0.08] hover:bg-white/10 transition-colors ${
-                    isPopoverOpen ? 'bg-white/15 text-sky-300' : 'text-zinc-400 hover:text-white'
+                  className={`px-1.5 py-1.5 border-l border-gray-200 hover:bg-gray-900/10 transition-colors ${
+                    isPopoverOpen ? 'bg-gray-900/15 text-blue-600' : 'text-gray-500 hover:text-gray-900'
                   }`}
                   title={`Filter ${cat.label} extensions`}
                 >

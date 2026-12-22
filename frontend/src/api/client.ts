@@ -102,7 +102,16 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path }),
     });
-    if (!res.ok) throw new Error(`Remove folder failed: ${res.statusText}`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.detail || `Remove folder failed: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async scanAllFolders(): Promise<{ status: string; folders: number }> {
+    const res = await fetch(`${API_BASE}/api/indexing/scan-all`, { method: 'POST' });
+    if (!res.ok) throw new Error(`Scan failed: ${res.statusText}`);
     return res.json();
   },
 

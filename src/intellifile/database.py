@@ -50,6 +50,9 @@ class Database:
     def connection(self) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
+        # Foreign keys are off by default in SQLite and the setting is per
+        # connection: without this, none of the ON DELETE CASCADE rules run.
+        connection.execute("PRAGMA foreign_keys = ON")
         try:
             yield connection
             connection.commit()
@@ -489,14 +492,57 @@ class Database:
             ).fetchall()
             return [dict(r) for r in rows]
 
-    def remove_folder(self, folder_id: int) -> None:
+    @staticmethod
+    def _purge_files(conn: sqlite3.Connection, file_ids: list[int]) -> None:
+        """Remove files and everything derived from them (search rows, vectors,
+        chunks, faces, links). Never touches the files on disk."""
+        if not file_ids:
+            return
+        for start in range(0, len(file_ids), 500):
+            batch = [int(fid) for fid in file_ids[start:start + 500]]
+            marks = ",".join("?" * len(batch))
+            text_ids = [str(fid) for fid in batch]
+            for table in ("file_search", "files_fts_semantic", "files_fts_trigram"):
+                try:
+                    conn.execute(f"DELETE FROM {table} WHERE file_id IN ({marks})", text_ids)
+                except sqlite3.OperationalError:
+                    pass  # optional table (trigram) may not exist
+            try:
+                conn.execute(
+                    f"DELETE FROM embeddings WHERE entity_type = 'file' AND entity_id IN ({marks})", batch
+                )
+            except sqlite3.OperationalError:
+                pass
+            for table in (
+                "content_pages", "document_understanding", "face_detections", "person_file_links",
+                "file_privacy", "file_chunks", "media_metadata", "index_jobs", "indexing_jobs",
+            ):
+                try:
+                    conn.execute(f"DELETE FROM {table} WHERE file_id IN ({marks})", batch)
+                except sqlite3.OperationalError:
+                    pass
+            conn.execute(f"UPDATE persons SET avatar_file_id = NULL WHERE avatar_file_id IN ({marks})", batch)
+            conn.execute(f"UPDATE person_embeddings SET source_file_id = NULL WHERE source_file_id IN ({marks})", batch)
+            conn.execute(f"UPDATE files SET duplicate_of_id = NULL WHERE duplicate_of_id IN ({marks})", batch)
+            conn.execute(f"DELETE FROM files WHERE id IN ({marks})", batch)
+
+    def folder_id_for_path(self, path: Path | str) -> int | None:
+        resolved = str(Path(path).resolve())
         with self.connection() as conn:
-            file_ids = conn.execute(
-                "SELECT id FROM files WHERE folder_id = ?", (folder_id,)
-            ).fetchall()
-            for r in file_ids:
-                conn.execute("DELETE FROM file_search WHERE file_id = ?", (str(r["id"]),))
-            conn.execute("DELETE FROM indexed_folders WHERE id = ?", (folder_id,))
+            row = conn.execute(
+                "SELECT id FROM indexed_folders WHERE path = ? OR path = ?", (resolved, str(path))
+            ).fetchone()
+            return int(row["id"]) if row else None
+
+    def remove_folder(self, folder_id: int) -> int:
+        """Stop watching a folder and drop its files from the index. Returns files removed."""
+        with self.connection() as conn:
+            file_ids = [int(r["id"]) for r in conn.execute(
+                "SELECT id FROM files WHERE folder_id = ?", (int(folder_id),)
+            ).fetchall()]
+            self._purge_files(conn, file_ids)
+            conn.execute("DELETE FROM indexed_folders WHERE id = ?", (int(folder_id),))
+            return len(file_ids)
 
     def mark_folder_scanned(self, folder_id: int) -> None:
         with self.connection() as conn:
@@ -788,26 +834,19 @@ class Database:
         with self.connection() as conn:
             return conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
 
-    def reconcile_missing_files(self) -> int:
+    def reconcile_missing_files(self, folder_id: int | None = None) -> int:
         """Removes database records for files that no longer exist on disk."""
         import os
         removed = 0
         with self.connection() as conn:
-            rows = conn.execute("SELECT id, path FROM files").fetchall()
+            if folder_id is None:
+                rows = conn.execute("SELECT id, path FROM files").fetchall()
+            else:
+                rows = conn.execute("SELECT id, path FROM files WHERE folder_id = ?", (int(folder_id),)).fetchall()
             for r in rows:
                 p = r["path"]
                 if not os.path.exists(p):
-                    fid = r["id"]
-                    conn.execute("DELETE FROM files WHERE id = ?", (fid,))
-                    conn.execute("DELETE FROM content_pages WHERE file_id = ?", (fid,))
-                    conn.execute("DELETE FROM document_understanding WHERE file_id = ?", (fid,))
-                    conn.execute("DELETE FROM face_detections WHERE file_id = ?", (fid,))
-                    conn.execute("DELETE FROM person_file_links WHERE file_id = ?", (fid,))
-                    conn.execute("DELETE FROM file_privacy WHERE file_id = ?", (fid,))
-                    try:
-                        conn.execute("DELETE FROM file_search WHERE rowid = ?", (fid,))
-                    except Exception:
-                        pass
+                    self._purge_files(conn, [int(r["id"])])
                     removed += 1
         return removed
 

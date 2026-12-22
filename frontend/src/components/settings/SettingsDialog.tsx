@@ -103,22 +103,22 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6 p-4 select-none animate-fadeIn text-zinc-100">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-white/10">
+    <div className="w-full max-w-4xl mx-auto space-y-6 p-4 select-none animate-fadeIn text-gray-900">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-gray-200">
         <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">Settings & Preferences</h2>
-          <p className="text-xs text-zinc-400 mt-1">
+          <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Settings & Preferences</h2>
+          <p className="text-xs text-gray-500 mt-1">
             Configure application UI, offline AI models, and the V4 Privacy Center.
           </p>
         </div>
 
         {/* Tab switch */}
-        <div className="flex items-center bg-zinc-900 border border-white/10 rounded-xl p-1 text-xs">
+        <div className="flex items-center bg-white border border-gray-200 rounded-xl p-1 text-xs">
           <button
             type="button"
             onClick={() => setActiveTab('general')}
             className={`px-3 py-1.5 rounded-lg transition-colors ${
-              activeTab === 'general' ? 'bg-white/10 text-white font-medium' : 'text-zinc-400 hover:text-white'
+              activeTab === 'general' ? 'bg-gray-900/10 text-gray-900 font-medium' : 'text-gray-500 hover:text-gray-900'
             }`}
           >
             General
@@ -127,7 +127,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             type="button"
             onClick={() => setActiveTab('ai')}
             className={`px-3 py-1.5 rounded-lg transition-colors ${
-              activeTab === 'ai' ? 'bg-white/10 text-white font-medium' : 'text-zinc-400 hover:text-white'
+              activeTab === 'ai' ? 'bg-gray-900/10 text-gray-900 font-medium' : 'text-gray-500 hover:text-gray-900'
             }`}
           >
             AI Models
@@ -136,7 +136,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             type="button"
             onClick={() => setActiveTab('privacy')}
             className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
-              activeTab === 'privacy' ? 'bg-emerald-500/20 text-emerald-300 font-medium border border-emerald-500/30' : 'text-zinc-400 hover:text-white'
+              activeTab === 'privacy' ? 'bg-green-500/20 text-green-700 font-medium border border-green-500/30' : 'text-gray-500 hover:text-gray-900'
             }`}
           >
             <Lock className="w-3 h-3" />
@@ -146,7 +146,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       </div>
 
       {privacyNotice && (
-        <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs rounded-xl flex items-center gap-2">
+        <div className="p-2.5 bg-green-500/10 border border-green-500/20 text-green-700 text-xs rounded-xl flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
           <span>{privacyNotice}</span>
         </div>
@@ -156,29 +156,29 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       {activeTab === 'general' && (
         <div className="space-y-6">
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-indigo-400" />
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+              <Sliders className="w-3.5 h-3.5 text-blue-600" />
               Interface Preferences
             </h3>
 
-            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.04]">
-              {/* Water Canvas Animation Toggle */}
+            <div className="rounded-2xl bg-gray-900/[0.03] border border-gray-200 divide-y divide-gray-100">
+              {/* 3D background toggle */}
               <div className="flex items-center justify-between p-4">
                 <div>
-                  <span className="text-sm font-semibold text-white block">Interactive Fluid Background</span>
-                  <span className="text-xs text-zinc-500 block mt-0.5">
-                    GPU-accelerated gradient fluid surface following mouse physics.
+                  <span className="text-sm font-semibold text-gray-900 block">3D background</span>
+                  <span className="text-xs text-gray-500 block mt-0.5">
+                    Slowly turning 3D files behind the page.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={onToggleAnimation}
                   className={`w-12 h-6 rounded-full transition-colors relative ${
-                    animationEnabled ? 'bg-sky-500' : 'bg-white/10'
+                    animationEnabled ? 'bg-green-600' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-white shadow-sm absolute top-1 transition-transform ${
                       animationEnabled ? 'right-1' : 'left-1'
                     }`}
                   />
@@ -188,8 +188,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               {/* Cursor File-Tag Trail Toggle */}
               <div className="flex items-center justify-between p-4">
                 <div>
-                  <span className="text-sm font-semibold text-white block">File-Tag Cursor Trail Effect</span>
-                  <span className="text-xs text-zinc-500 block mt-0.5">
+                  <span className="text-sm font-semibold text-gray-900 block">File-Tag Cursor Trail Effect</span>
+                  <span className="text-xs text-gray-500 block mt-0.5">
                     Spawns floating mini file-type tags (PDF, JPG, DOC, TXT) following mouse movement.
                   </span>
                 </div>
@@ -197,11 +197,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   type="button"
                   onClick={onToggleCursorTrail}
                   className={`w-12 h-6 rounded-full transition-colors relative ${
-                    cursorTrailEnabled ? 'bg-sky-500' : 'bg-white/10'
+                    cursorTrailEnabled ? 'bg-green-600' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-white shadow-sm absolute top-1 transition-transform ${
                       cursorTrailEnabled ? 'right-1' : 'left-1'
                     }`}
                   />
@@ -211,17 +211,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               {/* Default Search View Mode */}
               <div className="flex items-center justify-between p-4">
                 <div>
-                  <span className="text-sm font-semibold text-white block">Default Search Layout</span>
-                  <span className="text-xs text-zinc-500 block mt-0.5">
+                  <span className="text-sm font-semibold text-gray-900 block">Default Search Layout</span>
+                  <span className="text-xs text-gray-500 block mt-0.5">
                     Choose whether search results display as visual cards (Grid) or dense rows (List).
                   </span>
                 </div>
-                <div className="flex items-center gap-1 bg-white/[0.05] p-1 rounded-xl border border-white/[0.08]">
+                <div className="flex items-center gap-1 bg-gray-900/[0.05] p-1 rounded-xl border border-gray-200">
                   <button
                     type="button"
                     onClick={() => onChangeDefaultView('grid')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                      defaultViewMode === 'grid' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-white'
+                      defaultViewMode === 'grid' ? 'bg-brand-950 text-white shadow-sm' : 'text-gray-500 hover:text-gray-900'
                     }`}
                   >
                     Grid
@@ -230,7 +230,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     type="button"
                     onClick={() => onChangeDefaultView('list')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                      defaultViewMode === 'list' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-white'
+                      defaultViewMode === 'list' ? 'bg-brand-950 text-white shadow-sm' : 'text-gray-500 hover:text-gray-900'
                     }`}
                   >
                     List
@@ -243,23 +243,23 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           {/* Database stats */}
           {systemStatus && (
             <div className="space-y-3">
-              <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-purple-400" />
+              <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 text-blue-600" />
                 Database & Footprint
               </h3>
 
-              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-2 text-xs">
+              <div className="p-4 rounded-2xl bg-gray-900/[0.03] border border-gray-200 space-y-2 text-xs">
                 <div className="flex justify-between py-1">
-                  <span className="text-zinc-400">Database Location:</span>
-                  <span className="font-mono text-zinc-200">{systemStatus.database_path}</span>
+                  <span className="text-gray-500">Database Location:</span>
+                  <span className="font-mono text-gray-800">{systemStatus.database_path}</span>
                 </div>
-                <div className="flex justify-between py-1 border-t border-white/[0.04]">
-                  <span className="text-zinc-400">Total Indexed Files:</span>
-                  <span className="font-mono text-white font-semibold">{systemStatus.total_files.toLocaleString()}</span>
+                <div className="flex justify-between py-1 border-t border-gray-200">
+                  <span className="text-gray-500">Total Indexed Files:</span>
+                  <span className="font-mono text-gray-900 font-semibold">{systemStatus.total_files.toLocaleString()}</span>
                 </div>
-                <div className="flex justify-between py-1 border-t border-white/[0.04]">
-                  <span className="text-zinc-400">Monitored Folders:</span>
-                  <span className="font-mono text-white">{systemStatus.folder_count}</span>
+                <div className="flex justify-between py-1 border-t border-gray-200">
+                  <span className="text-gray-500">Monitored Folders:</span>
+                  <span className="font-mono text-gray-900">{systemStatus.folder_count}</span>
                 </div>
               </div>
             </div>
@@ -270,10 +270,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       {/* ── TAB 2: AI MODELS ──────────────────────────────────────────────── */}
       {activeTab === 'ai' && (
         <div className="space-y-6">
-          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-4">
+          <div className="p-4 rounded-2xl bg-gray-900/[0.03] border border-gray-200 space-y-4">
             <div>
-              <h3 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">Embedding Retrieval Engine</h3>
-              <p className="text-xs text-zinc-500 mt-1">Choose the local embedding mode used for semantic search.</p>
+              <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wider">Embedding Retrieval Engine</h3>
+              <p className="text-xs text-gray-500 mt-1">Choose the local embedding mode used for semantic search.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
               <select
@@ -284,13 +284,19 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   event.target.value as EmbeddingEngineMode,
                   engineModeSettings?.matryoshka_dimension ?? 768,
                 )}
-                className="flex-1 px-3 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-sm text-white disabled:opacity-50"
+                className="flex-1 px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-sm text-gray-900 disabled:opacity-50"
               >
-                <option value="HYBRID_MAX_PRECISION">Hybrid Max Precision</option>
-                <option value="GEMMA_PURE">Gemma Pure</option>
-                <option value="LEGACY">Legacy MiniLM + CLIP</option>
+                <option value="HYBRID_MAX_PRECISION" disabled={!!engineModeSettings?.downloaded_modes && !engineModeSettings.downloaded_modes.includes('HYBRID_MAX_PRECISION')}>
+                  Hybrid Max Precision{engineModeSettings?.downloaded_modes && !engineModeSettings.downloaded_modes.includes('HYBRID_MAX_PRECISION') ? ' (not downloaded)' : ''}
+                </option>
+                <option value="GEMMA_PURE" disabled={!!engineModeSettings?.downloaded_modes && !engineModeSettings.downloaded_modes.includes('GEMMA_PURE')}>
+                  Gemma Pure{engineModeSettings?.downloaded_modes && !engineModeSettings.downloaded_modes.includes('GEMMA_PURE') ? ' (not downloaded)' : ''}
+                </option>
+                <option value="LEGACY" disabled={!!engineModeSettings?.downloaded_modes && !engineModeSettings.downloaded_modes.includes('LEGACY')}>
+                  Legacy MiniLM + CLIP{engineModeSettings?.downloaded_modes && !engineModeSettings.downloaded_modes.includes('LEGACY') ? ' (not downloaded)' : ''}
+                </option>
               </select>
-              <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-white/10">
+              <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-gray-200">
                 {([512, 768] as const).map((dimension) => (
                   <button
                     key={dimension}
@@ -299,8 +305,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     onClick={() => handleEngineModeChange(engineModeSettings!.mode, dimension)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
                       engineModeSettings?.matryoshka_dimension === dimension
-                        ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
-                        : 'text-zinc-400 hover:text-white'
+                        ? 'bg-blue-500/20 text-blue-600 border border-blue-400/30'
+                        : 'text-gray-500 hover:text-gray-900'
                     }`}
                   >
                     {dimension}d
@@ -309,51 +315,57 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               </div>
             </div>
             {engineModeSettings?.mode !== 'LEGACY' && (
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-gray-500">
                 Gemma weights must be present in the local model cache. Existing files need Gemma vectors indexed before dense retrieval can use this mode.
               </p>
             )}
-            {isSavingEngineMode && <p className="text-xs text-sky-300">Applying engine settings…</p>}
-            {engineModeError && <p role="alert" className="text-xs text-rose-300">{engineModeError}</p>}
+            {engineModeSettings?.notice && (
+              <p role="status" className="text-xs text-amber-700">{engineModeSettings.notice}</p>
+            )}
+            {engineModeSettings?.reindex_recommended && (
+              <p className="text-xs text-gray-600">Engine changed. Run “Scan library now” so every file gets vectors for this engine.</p>
+            )}
+            {isSavingEngineMode && <p className="text-xs text-blue-600">Applying engine settings…</p>}
+            {engineModeError && <p role="alert" className="text-xs text-red-600">{engineModeError}</p>}
           </div>
 
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-sky-400" />
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5 text-blue-600" />
               Local AI Engine (100% Offline)
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-1.5">
-                <span className="text-zinc-500 text-[11px] font-medium uppercase">Dense Embeddings</span>
-                <div className="text-sm font-semibold text-white">all-MiniLM-L6-v2</div>
-                <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+              <div className="p-4 rounded-2xl bg-gray-900/[0.03] border border-gray-200 space-y-1.5">
+                <span className="text-gray-500 text-[11px] font-medium uppercase">Dense Embeddings</span>
+                <div className="text-sm font-semibold text-gray-900">all-MiniLM-L6-v2</div>
+                <div className="flex items-center gap-1 text-[11px] text-green-700 font-medium">
                   <CheckCircle2 className="w-3 h-3" />
                   <span>PyTorch SBERT Engine</span>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-1.5">
-                <span className="text-zinc-500 text-[11px] font-medium uppercase">Visual Recognition</span>
-                <div className="text-sm font-semibold text-white">clip-ViT-B-32</div>
-                <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+              <div className="p-4 rounded-2xl bg-gray-900/[0.03] border border-gray-200 space-y-1.5">
+                <span className="text-gray-500 text-[11px] font-medium uppercase">Visual Recognition</span>
+                <div className="text-sm font-semibold text-gray-900">clip-ViT-B-32</div>
+                <div className="flex items-center gap-1 text-[11px] text-green-700 font-medium">
                   <CheckCircle2 className="w-3 h-3" />
                   <span>Zero-shot Visual Engine</span>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-1.5">
-                <span className="text-zinc-500 text-[11px] font-medium uppercase">Face Recognition (V4)</span>
-                <div className="text-sm font-semibold text-white">YuNet + SFace (ONNX)</div>
-                <div className="flex items-center gap-1 text-[11px] text-purple-400 font-medium">
+              <div className="p-4 rounded-2xl bg-gray-900/[0.03] border border-gray-200 space-y-1.5">
+                <span className="text-gray-500 text-[11px] font-medium uppercase">Face Recognition (V4)</span>
+                <div className="text-sm font-semibold text-gray-900">YuNet + SFace (ONNX)</div>
+                <div className="flex items-center gap-1 text-[11px] text-blue-600 font-medium">
                   <CheckCircle2 className="w-3 h-3" />
                   <span>100% Local CPU/GPU</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-green-700 text-xs">
+              <ShieldCheck className="w-4 h-4 text-green-700 shrink-0" />
               <span>
                 Zero Cloud Dependence: Embeddings, visual vectors, face descriptors, and OCR execute strictly locally.
               </span>
@@ -366,15 +378,15 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       {activeTab === 'privacy' && (
         <div className="space-y-6">
           {/* Master Password Section */}
-          <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-3">
+          <div className="p-5 rounded-2xl bg-gray-900/[0.03] border border-gray-200 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <div className="w-10 h-10 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center text-green-700">
                   <Lock className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white">Master Privacy Password (Argon2id)</h4>
-                  <p className="text-xs text-zinc-400">
+                  <h4 className="text-sm font-bold text-gray-900">Master Privacy Password (Argon2id)</h4>
+                  <p className="text-xs text-gray-500">
                     {privacyStatus.is_configured
                       ? 'Master password is configured. Protects sensitive documents and private mode.'
                       : 'Not configured yet. Create a password to protect financial and identity files.'}
@@ -391,7 +403,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         setPasswordModalMode('verify');
                         setShowPasswordModal(true);
                       }}
-                      className="px-3.5 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold rounded-xl border border-emerald-500/30 transition-colors"
+                      className="px-3.5 py-2 bg-green-600/20 hover:bg-green-600/30 text-green-700 text-xs font-semibold rounded-xl border border-green-500/30 transition-colors"
                     >
                       {privacyStatus.is_unlocked ? 'Session Unlocked' : 'Unlock Session'}
                     </button>
@@ -401,7 +413,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         setPasswordModalMode('recover');
                         setShowPasswordModal(true);
                       }}
-                      className="px-3 py-2 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white text-xs font-medium rounded-xl transition-colors"
+                      className="px-3 py-2 bg-gray-900/5 hover:bg-gray-900/10 text-gray-500 hover:text-gray-900 text-xs font-medium rounded-xl transition-colors"
                     >
                       Reset Key
                     </button>
@@ -413,7 +425,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       setPasswordModalMode('setup');
                       setShowPasswordModal(true);
                     }}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-950/40 transition-all"
+                    className="px-4 py-2 bg-brand-950 hover:bg-brand-800 text-white text-xs font-semibold rounded-xl shadow-lg shadow-gray-900/10 transition-all"
                   >
                     Setup Password
                   </button>
@@ -426,10 +438,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h4 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+                <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Category Auto-Protection Policies
                 </h4>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-gray-500">
                   When enabled, files automatically classified into these categories receive PROTECTED status.
                 </p>
               </div>
@@ -437,7 +449,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 type="button"
                 onClick={handleApplyPoliciesNow}
                 disabled={isApplyingPolicies}
-                className="px-3.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold rounded-xl border border-emerald-500/30 transition-colors shrink-0"
+                className="px-3.5 py-1.5 bg-green-600/20 hover:bg-green-600/30 text-green-700 text-xs font-semibold rounded-xl border border-green-500/30 transition-colors shrink-0"
               >
                 {isApplyingPolicies ? 'Scanning...' : 'Scan & Protect Files Now'}
               </button>
@@ -457,16 +469,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     onClick={() => toggleCategory(item.key)}
                     className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                       checked
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-white'
-                        : 'bg-white/[0.02] border-white/[0.06] text-zinc-400 hover:border-white/20'
+                        ? 'bg-green-500/10 border-green-500/30 text-gray-900'
+                        : 'bg-gray-900/[0.02] border-gray-200 text-gray-500 hover:border-gray-300'
                     }`}
                   >
                     <div>
                       <span className="text-xs font-semibold block">{item.label}</span>
-                      <span className="text-[11px] text-zinc-500 block mt-0.5">{item.desc}</span>
+                      <span className="text-[11px] text-gray-500 block mt-0.5">{item.desc}</span>
                     </div>
                     <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
-                      checked ? 'bg-emerald-500 border-emerald-400 text-zinc-950 font-bold text-[10px]' : 'border-white/20'
+                      checked ? 'bg-green-500 border-green-400 text-white font-bold text-xs' : 'border-gray-300'
                     }`}>
                       {checked ? '✓' : ''}
                     </span>
@@ -478,16 +490,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
           {/* Privacy Display Settings (Requirement 37) */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
               Protected Content Display Policy
             </h4>
 
-            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.04]">
+            <div className="rounded-2xl bg-gray-900/[0.03] border border-gray-200 divide-y divide-gray-100">
               {/* Filename hiding */}
               <div className="flex items-center justify-between p-4">
                 <div>
-                  <span className="text-sm font-semibold text-white block">Mask Protected Filenames</span>
-                  <span className="text-xs text-zinc-500 block mt-0.5">
+                  <span className="text-sm font-semibold text-gray-900 block">Mask Protected Filenames</span>
+                  <span className="text-xs text-gray-500 block mt-0.5">
                     Replaces actual filename with "Protected Document" or "Protected Image" until unlocked.
                   </span>
                 </div>
@@ -500,11 +512,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     )
                   }
                   className={`w-12 h-6 rounded-full transition-colors relative ${
-                    privacySettings.hide_protected_filename === 'true' ? 'bg-emerald-500' : 'bg-white/10'
+                    privacySettings.hide_protected_filename === 'true' ? 'bg-green-600' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-white shadow-sm absolute top-1 transition-transform ${
                       privacySettings.hide_protected_filename === 'true' ? 'right-1' : 'left-1'
                     }`}
                   />
@@ -514,19 +526,19 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               {/* Image preview blur vs hide */}
               <div className="flex items-center justify-between p-4">
                 <div>
-                  <span className="text-sm font-semibold text-white block">Protected Image Previews</span>
-                  <span className="text-xs text-zinc-500 block mt-0.5">
+                  <span className="text-sm font-semibold text-gray-900 block">Protected Image Previews</span>
+                  <span className="text-xs text-gray-500 block mt-0.5">
                     How protected photos are displayed in search results before unlocking.
                   </span>
                 </div>
-                <div className="flex items-center gap-1 bg-white/[0.05] p-1 rounded-xl border border-white/[0.08]">
+                <div className="flex items-center gap-1 bg-gray-900/[0.05] p-1 rounded-xl border border-gray-200">
                   <button
                     type="button"
                     onClick={() => handleUpdateSetting('protected_image_preview', 'blur')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                       privacySettings.protected_image_preview !== 'hide'
-                        ? 'bg-white text-zinc-950 shadow-sm'
-                        : 'text-zinc-400 hover:text-white'
+                        ? 'bg-brand-950 text-white shadow-sm'
+                        : 'text-gray-500 hover:text-gray-900'
                     }`}
                   >
                     Blur
@@ -536,8 +548,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     onClick={() => handleUpdateSetting('protected_image_preview', 'hide')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                       privacySettings.protected_image_preview === 'hide'
-                        ? 'bg-white text-zinc-950 shadow-sm'
-                        : 'text-zinc-400 hover:text-white'
+                        ? 'bg-brand-950 text-white shadow-sm'
+                        : 'text-gray-500 hover:text-gray-900'
                     }`}
                   >
                     Hide Completely
@@ -549,18 +561,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
           {/* AI Features Toggles (Requirement 37) */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
               Neural Feature Toggles
             </h4>
 
-            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.04]">
+            <div className="rounded-2xl bg-gray-900/[0.03] border border-gray-200 divide-y divide-gray-100">
               {/* Face indexing */}
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-center gap-3">
-                  <UserCheck className="w-5 h-5 text-purple-400 shrink-0" />
+                  <UserCheck className="w-5 h-5 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-sm font-semibold text-white block">Face Indexing & Person Clustering</span>
-                    <span className="text-xs text-zinc-500 block mt-0.5">
+                    <span className="text-sm font-semibold text-gray-900 block">Face Indexing & Person Clustering</span>
+                    <span className="text-xs text-gray-500 block mt-0.5">
                       Enable local face detection (YuNet) and embeddings (SFace) during folder scanning.
                     </span>
                   </div>
@@ -574,11 +586,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     )
                   }
                   className={`w-12 h-6 rounded-full transition-colors relative ${
-                    privacySettings.face_indexing_enabled !== 'false' ? 'bg-purple-600' : 'bg-white/10'
+                    privacySettings.face_indexing_enabled !== 'false' ? 'bg-green-600' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-white shadow-sm absolute top-1 transition-transform ${
                       privacySettings.face_indexing_enabled !== 'false' ? 'right-1' : 'left-1'
                     }`}
                   />
@@ -588,10 +600,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               {/* Multilingual */}
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-center gap-3">
-                  <Globe className="w-5 h-5 text-sky-400 shrink-0" />
+                  <Globe className="w-5 h-5 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-sm font-semibold text-white block">Multilingual Indic & Code-Mixed Search</span>
-                    <span className="text-xs text-zinc-500 block mt-0.5">
+                    <span className="text-sm font-semibold text-gray-900 block">Multilingual Indic & Code-Mixed Search</span>
+                    <span className="text-xs text-gray-500 block mt-0.5">
                       Translate Tamil, Hindi, and Hinglish queries via Sarvam Mayura v1 (never sends files).
                     </span>
                   </div>
@@ -605,11 +617,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     )
                   }
                   className={`w-12 h-6 rounded-full transition-colors relative ${
-                    privacySettings.multilingual_search_enabled !== 'false' ? 'bg-sky-500' : 'bg-white/10'
+                    privacySettings.multilingual_search_enabled !== 'false' ? 'bg-green-600' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-white shadow-sm absolute top-1 transition-transform ${
                       privacySettings.multilingual_search_enabled !== 'false' ? 'right-1' : 'left-1'
                     }`}
                   />
@@ -619,10 +631,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               {/* Voice search */}
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-center gap-3">
-                  <Mic className="w-5 h-5 text-amber-400 shrink-0" />
+                  <Mic className="w-5 h-5 text-amber-700 shrink-0" />
                   <div>
-                    <span className="text-sm font-semibold text-white block">Voice Search (Sarvam Saaras v4)</span>
-                    <span className="text-xs text-zinc-500 block mt-0.5">
+                    <span className="text-sm font-semibold text-gray-900 block">Voice Search (Sarvam Saaras v4)</span>
+                    <span className="text-xs text-gray-500 block mt-0.5">
                       Direct speech-to-English translation for spoken natural language queries.
                     </span>
                   </div>
@@ -636,11 +648,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     )
                   }
                   className={`w-12 h-6 rounded-full transition-colors relative ${
-                    privacySettings.voice_search_enabled !== 'false' ? 'bg-amber-500' : 'bg-white/10'
+                    privacySettings.voice_search_enabled !== 'false' ? 'bg-green-600' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
+                    className={`w-4 h-4 rounded-full bg-white shadow-sm absolute top-1 transition-transform ${
                       privacySettings.voice_search_enabled !== 'false' ? 'right-1' : 'left-1'
                     }`}
                   />

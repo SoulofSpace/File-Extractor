@@ -86,33 +86,33 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
       {/* Side Drawer Panel strictly docked to the right */}
       <aside className="preview-drawer-panel" onClick={(e) => e.stopPropagation()}>
       {/* Top Header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] bg-white/[0.02]">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 bg-gray-900/[0.02]">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-zinc-400 tracking-wider uppercase font-mono">
+          <span className="text-xs font-semibold text-gray-500 tracking-wider uppercase font-mono">
             Preview
           </span>
-          <span className="px-2 py-0.5 rounded bg-white/[0.06] text-white text-[11px] font-mono font-medium">
+          <span className="px-2 py-0.5 rounded bg-gray-900/[0.06] text-gray-900 text-[11px] font-mono font-medium">
             {ext.replace('.', '').toUpperCase() || 'FILE'}
           </span>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={() => onOpenFile(file.path)}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-900/10 transition-colors"
             title="Open in default app"
           >
             <ExternalLink className="w-4 h-4" />
           </button>
           <button
             onClick={() => onOpenFile(file.path, true)}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-900/10 transition-colors"
             title="Reveal in File Explorer"
           >
             <Folder className="w-4 h-4" />
           </button>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors ml-1"
+            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-900/10 transition-colors ml-1"
             title="Close Preview (Esc)"
           >
             <X className="w-4 h-4" />
@@ -121,13 +121,13 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center px-5 border-b border-white/[0.06] bg-white/[0.01]">
+      <div className="flex items-center px-5 border-b border-gray-200 bg-gray-900/[0.01]">
         <button
           onClick={() => setActiveTab('overview')}
           className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
             activeTab === 'overview'
-              ? 'border-sky-400 text-white'
-              : 'border-transparent text-zinc-400 hover:text-zinc-200'
+              ? 'border-blue-400 text-gray-900'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
           }`}
         >
           Overview
@@ -136,8 +136,8 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
           onClick={() => setActiveTab('text')}
           className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
             activeTab === 'text'
-              ? 'border-sky-400 text-white'
-              : 'border-transparent text-zinc-400 hover:text-zinc-200'
+              ? 'border-blue-400 text-gray-900'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
           }`}
         >
           Content & OCR
@@ -146,8 +146,8 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
           onClick={() => setActiveTab('ai')}
           className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
             activeTab === 'ai'
-              ? 'border-sky-400 text-white'
-              : 'border-transparent text-zinc-400 hover:text-zinc-200'
+              ? 'border-blue-400 text-gray-900'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
           }`}
         >
           AI Reasoning
@@ -160,7 +160,7 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
           <>
             {/* Protected File Banner */}
             {file.is_locked && (
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3 text-amber-300">
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3 text-amber-700">
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-medium">Protected by Privacy Policy</span>
@@ -169,7 +169,7 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
                   <button
                     type="button"
                     onClick={onUnlockRequest}
-                    className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-[11px] font-semibold rounded-lg transition-colors"
+                    className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 text-[11px] font-semibold rounded-lg transition-colors"
                   >
                     Unlock
                   </button>
@@ -178,7 +178,7 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
             )}
 
             {/* Visual Canvas / Thumbnail */}
-            <div className="w-full h-52 rounded-2xl overflow-hidden bg-black/40 border border-white/[0.08] flex items-center justify-center relative">
+            <div className="w-full h-52 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center relative">
               {isImage ? (
                 <img
                   src={apiClient.getThumbnailUrl(file.file_id, 600)}
@@ -187,51 +187,51 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 p-6 text-center">
-                  <div className="p-4 rounded-2xl bg-white/[0.05] border border-white/[0.08]">
-                    <FileText className="w-8 h-8 text-zinc-400" />
+                  <div className="p-4 rounded-2xl bg-gray-900/[0.05] border border-gray-200">
+                    <FileText className="w-8 h-8 text-gray-500" />
                   </div>
-                  <span className="font-semibold text-white text-sm">{file.category}</span>
+                  <span className="font-semibold text-gray-900 text-sm">{file.category}</span>
                 </div>
               )}
             </div>
 
             {/* Title & Path */}
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-white leading-snug break-words">
+              <h3 className="text-base font-bold text-gray-900 leading-snug break-words">
                 {file.filename}
               </h3>
-              <div className="flex items-center justify-between text-zinc-400 pt-1">
+              <div className="flex items-center justify-between text-gray-500 pt-1">
                 <span className="font-mono text-[11px] truncate max-w-[240px]" title={file.path}>
                   {file.path}
                 </span>
                 <button
                   type="button"
                   onClick={copyPath}
-                  className="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+                  className="p-1 rounded hover:bg-gray-900/10 text-gray-500 hover:text-gray-900 transition-colors"
                   title="Copy full path"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-green-700" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>
 
             {/* Quick Metadata Table */}
-            <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.04]">
+            <div className="rounded-xl bg-gray-900/[0.03] border border-gray-200 divide-y divide-gray-100">
               <div className="flex justify-between px-3.5 py-2.5">
-                <span className="text-zinc-500 font-medium">File Size</span>
-                <span className="font-mono text-zinc-200">{formatSize(file.size_bytes)}</span>
+                <span className="text-gray-500 font-medium">File Size</span>
+                <span className="font-mono text-gray-800">{formatSize(file.size_bytes)}</span>
               </div>
               <div className="flex justify-between px-3.5 py-2.5">
-                <span className="text-zinc-500 font-medium">Category</span>
-                <span className="text-zinc-200 font-medium">{file.category || (file as any).file_type || 'File'}</span>
+                <span className="text-gray-500 font-medium">Category</span>
+                <span className="text-gray-800 font-medium">{file.category || (file as any).file_type || 'File'}</span>
               </div>
               <div className="flex justify-between px-3.5 py-2.5">
-                <span className="text-zinc-500 font-medium">Date Modified</span>
-                <span className="text-zinc-200">{formatDate(file.modified_at)}</span>
+                <span className="text-gray-500 font-medium">Date Modified</span>
+                <span className="text-gray-800">{formatDate(file.modified_at)}</span>
               </div>
               <div className="flex justify-between px-3.5 py-2.5">
-                <span className="text-zinc-500 font-medium">Relevance Score</span>
-                <span className="font-mono text-sky-400 font-bold">
+                <span className="text-gray-500 font-medium">Relevance Score</span>
+                <span className="font-mono text-blue-600 font-bold">
                   {(file.relevance_score * 100).toFixed(1)}%
                 </span>
               </div>
@@ -242,16 +242,15 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenFile(file.path)}
-                className="btn-white flex-1 py-2.5 rounded-xl font-bold text-xs hover:bg-zinc-200 transition-colors flex items-center justify-center gap-2 shadow-lg"
-                style={{ backgroundColor: '#ffffff', color: '#09090b' }}
+                className="btn btn-primary"
               >
-                <ExternalLink className="w-3.5 h-3.5" style={{ color: '#09090b' }} />
-                <span style={{ color: '#09090b' }}>Open File</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open File</span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenFile(file.path, true)}
-                className="py-2.5 px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-white font-medium text-xs transition-colors border border-white/[0.1] flex items-center justify-center gap-1.5"
+                className="py-2.5 px-3.5 rounded-xl bg-gray-900/[0.08] hover:bg-gray-900/[0.14] text-gray-900 font-medium text-xs transition-colors border border-gray-200 flex items-center justify-center gap-1.5"
                 title="Show in Folder"
               >
                 <Folder className="w-3.5 h-3.5" />
@@ -264,7 +263,7 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
         {activeTab === 'text' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-white">Extracted Text & OCR</span>
+              <span className="font-semibold text-gray-900">Extracted Text & OCR</span>
               {previewText && (
                 <button
                   type="button"
@@ -273,20 +272,20 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
                   }}
-                  className="flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300"
+                  className="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-600"
                 >
-                  {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  {copied ? <Check className="w-3 h-3 text-green-700" /> : <Copy className="w-3 h-3" />}
                   <span>{copied ? 'Copied' : 'Copy Text'}</span>
                 </button>
               )}
             </div>
 
             {previewText ? (
-              <div className="p-3.5 rounded-xl bg-black/50 border border-white/[0.08] font-mono text-xs leading-relaxed text-zinc-300 max-h-96 overflow-y-auto whitespace-pre-wrap select-text">
+              <div className="p-3.5 rounded-xl bg-gray-100 border border-gray-200 font-mono text-xs leading-relaxed text-gray-700 max-h-96 overflow-y-auto whitespace-pre-wrap select-text">
                 {previewText}
               </div>
             ) : (
-              <div className="p-8 text-center text-zinc-500 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+              <div className="p-8 text-center text-gray-500 rounded-xl bg-gray-900/[0.02] border border-gray-200">
                 No text content or OCR extracted for this file.
               </div>
             )}
@@ -300,25 +299,25 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
 
             {/* Qwen Document Understanding (if available) */}
             {detailedDocUnd && (
-              <div className="space-y-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08]">
-                <span className="font-semibold text-white tracking-wide uppercase text-[11px] flex items-center gap-1.5">
-                  <Brain className="w-3.5 h-3.5 text-purple-400" />
+              <div className="space-y-3 p-3.5 rounded-xl bg-gray-900/[0.03] border border-gray-200">
+                <span className="font-semibold text-gray-900 tracking-wide uppercase text-[11px] flex items-center gap-1.5">
+                  <Brain className="w-3.5 h-3.5 text-blue-600" />
                   Qwen3.5 VLM Insights
                 </span>
 
                 {detailedDocUnd.description && (
                   <div>
-                    <span className="text-zinc-500 block text-[10px] uppercase font-bold">Summary</span>
-                    <p className="text-zinc-200 mt-0.5 leading-relaxed">{detailedDocUnd.description}</p>
+                    <span className="text-gray-500 block text-xs uppercase font-bold">Summary</span>
+                    <p className="text-gray-800 mt-0.5 leading-relaxed">{detailedDocUnd.description}</p>
                   </div>
                 )}
 
                 {detailedDocUnd.visual_concepts && detailedDocUnd.visual_concepts.length > 0 && (
                   <div>
-                    <span className="text-zinc-500 block text-[10px] uppercase font-bold mb-1.5">Visual Concepts</span>
+                    <span className="text-gray-500 block text-xs uppercase font-bold mb-1.5">Visual Concepts</span>
                     <div className="flex flex-wrap gap-1">
                       {detailedDocUnd.visual_concepts.map((c, i) => (
-                        <span key={i} className="px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-200 border border-purple-500/25 text-[10px]">
+                        <span key={i} className="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-600 border border-blue-500/25 text-xs">
                           {c}
                         </span>
                       ))}
@@ -328,10 +327,10 @@ export const PreviewDrawer: React.FC<PreviewDrawerProps> = ({
 
                 {detailedDocUnd.primary_objects && detailedDocUnd.primary_objects.length > 0 && (
                   <div>
-                    <span className="text-zinc-500 block text-[10px] uppercase font-bold mb-1.5">Objects Detected</span>
+                    <span className="text-gray-500 block text-xs uppercase font-bold mb-1.5">Objects Detected</span>
                     <div className="flex flex-wrap gap-1">
                       {detailedDocUnd.primary_objects.map((o, i) => (
-                        <span key={i} className="px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 border border-white/[0.08] text-[10px]">
+                        <span key={i} className="px-2 py-0.5 rounded-md bg-gray-900/[0.06] text-gray-700 border border-gray-200 text-xs">
                           {o}
                         </span>
                       ))}

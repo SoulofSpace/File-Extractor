@@ -72,6 +72,10 @@ export interface EngineModeSettings {
   mode: EmbeddingEngineMode;
   matryoshka_dimension: 512 | 768;
   available_modes: EmbeddingEngineMode[];
+  /** Modes whose model is already downloaded on this PC. */
+  downloaded_modes?: EmbeddingEngineMode[];
+  /** Set when the saved mode's model is missing and a fallback is in use. */
+  notice?: string;
   reindex_recommended?: boolean;
 }
 

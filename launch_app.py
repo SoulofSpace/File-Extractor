@@ -33,7 +33,7 @@ def ensure_frontend_built() -> None:
 
 def check_server_running() -> bool:
     try:
-        req = urllib.request.Request(f"{API_URL}/api/status", headers={"User-Agent": "IntelliFileLauncher/3.0"})
+        req = urllib.request.Request(f"{API_URL}/api/health", headers={"User-Agent": "IntelliFileLauncher/3.0"})
         with urllib.request.urlopen(req, timeout=1.0) as resp:
             return resp.status == 200
     except Exception:
@@ -54,8 +54,8 @@ def start_backend() -> subprocess.Popen:
         env=env,
     )
 
-    # Wait up to 15s for the server to be ready
-    for _ in range(30):
+    # Wait up to 120s: the ML libraries take a while to import on first start
+    for _ in range(240):
         if check_server_running():
             print("[Launcher] AI Backend bridge is healthy and ready!")
             break

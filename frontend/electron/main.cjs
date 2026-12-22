@@ -12,7 +12,7 @@ const API_URL = `http://127.0.0.1:${API_PORT}`;
 // Check if Python API server is already running
 function checkServerRunning() {
   return new Promise((resolve) => {
-    http.get(`${API_URL}/api/status`, (res) => {
+    http.get(`${API_URL}/api/health`, (res) => {
       resolve(res.statusCode === 200);
     }).on('error', () => {
       resolve(false);
@@ -48,7 +48,7 @@ async function ensureBackendStarted() {
   });
 
   // Wait for server to become responsive
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 240; i++) {
     await new Promise((r) => setTimeout(r, 500));
     if (await checkServerRunning()) {
       console.log('[Electron] Python API bridge is ready!');
@@ -170,6 +170,25 @@ ipcMain.handle('select-folder', async () => {
   });
   if (result.canceled || result.filePaths.length === 0) return null;
   return result.filePaths[0];
+});
+
+ipcMain.handle('select-image', async () => {
+  if (!mainWindow) return null;
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile'],
+    filters: [{ name: 'Photos', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'heic', 'tif', 'tiff'] }],
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('open-external', async (_event, url) => {
+  // Only web links: never let the page ask Electron to open local programs.
+  if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+    await shell.openExternal(url);
+    return true;
+  }
+  return false;
 });
 
 app.whenReady().then(async () => {

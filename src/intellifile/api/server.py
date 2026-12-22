@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Body, BackgroundTasks, Response
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -50,13 +49,54 @@ from PIL import Image, ImageFilter
 logger = logging.getLogger(__name__)
 app = FastAPI(title="FILE XTRACTOR Core API", version="4.0.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# ── Local API protection ────────────────────────────────────────────────────
+# The API listens on loopback, which every web page in every browser can reach.
+# 1. Host check: blocks DNS-rebinding pages that pretend to be 127.0.0.1.
+# 2. Session cookie: set when the app page itself loads, sent back only by
+#    same-site requests (SameSite=Strict), so other websites cannot call /api.
+# No CORS middleware: cross-origin pages get no readable responses.
+import secrets as _secrets
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+SESSION_COOKIE = "ifile_session"
+_SESSION_TOKEN = os.environ.get("IFILE_SESSION_TOKEN") or _secrets.token_urlsafe(32)
+_PUBLIC_API_PATHS = {"/api/health"}
+
+
+def _allowed_hosts() -> set[str]:
+    port = os.environ.get("IFILE_PORT", "8765")
+    return {f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost", "testserver"}
+
+
+@app.middleware("http")
+async def local_api_guard(request: Request, call_next):
+    host = (request.headers.get("host") or "").lower()
+    if host not in _allowed_hosts():
+        return JSONResponse({"detail": "Host not allowed"}, status_code=403)
+
+    path = request.url.path
+    if path.startswith("/api/") and path not in _PUBLIC_API_PATHS:
+        cookie = request.cookies.get(SESSION_COOKIE) or ""
+        if not _secrets.compare_digest(cookie, _SESSION_TOKEN):
+            return JSONResponse(
+                {"detail": "Session expired. Reload the app."},
+                status_code=401,
+                headers={"X-IFile-Auth": "required"},
+            )
+
+    response = await call_next(request)
+    if not path.startswith("/api/"):
+        response.set_cookie(
+            SESSION_COOKIE, _SESSION_TOKEN,
+            httponly=True, samesite="strict", secure=False, path="/",
+        )
+    return response
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
 
 # Global singletons
 _db: Optional[Database] = None
@@ -93,6 +133,7 @@ def get_services():
             _embed_provider.set_matryoshka_dimension(int(_db.get_privacy_setting("matryoshka_dimension", "768") or 768))
         except (TypeError, ValueError):
             logger.warning("Ignoring invalid persisted embedding engine settings")
+        _apply_engine_fallback()
         _person_service = PersonService(_db)
         _sarvam_service = SarvamService(_db)
         _privacy_engine = PrivacyEngine(_db)
@@ -205,15 +246,43 @@ class AddReferencePhotoRequest(BaseModel):
 
 # ── Health & System Status Endpoints ──────────────────────────────────────────
 
-@app.get("/api/settings/engine-mode")
-def get_engine_mode():
-    get_services()
+_engine_notice = ""
+
+
+def _apply_engine_fallback() -> None:
+    """If the saved engine needs a model that is not downloaded, use the
+    small local model instead of silently indexing nothing."""
+    global _engine_notice
+    _engine_notice = ""
+    if _embed_provider is None or _embed_provider.mode is EngineMode.LEGACY:
+        return
+    if _embed_provider.is_mode_available(_embed_provider.mode):
+        return
+    wanted = _embed_provider.mode.value
+    missing = _embed_provider.model_name_for(_embed_provider.mode)
+    _embed_provider.set_mode(EngineMode.LEGACY)
+    _engine_notice = (
+        f"{missing} is not downloaded on this PC, so meaning search uses "
+        f"{_embed_provider.model_name_for(EngineMode.LEGACY)} instead of {wanted}."
+    )
+    logger.warning(_engine_notice)
+
+
+def _engine_mode_payload() -> dict:
     assert _embed_provider is not None
     return {
         "mode": _embed_provider.mode.value,
         "matryoshka_dimension": _embed_provider.matryoshka_dimension,
         "available_modes": [mode.value for mode in EngineMode],
+        "downloaded_modes": [m.value for m in EngineMode if _embed_provider.is_mode_available(m)],
+        "notice": _engine_notice,
     }
+
+
+@app.get("/api/settings/engine-mode")
+def get_engine_mode():
+    get_services()
+    return _engine_mode_payload()
 
 
 @app.post("/api/settings/engine-mode")
@@ -224,6 +293,12 @@ def update_engine_mode(req: EngineModeUpdateRequest):
         previous_mode = _embed_provider.mode
         previous_dimension = _embed_provider.matryoshka_dimension
         mode = EngineMode(req.mode)
+        if not _embed_provider.is_mode_available(mode):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{_embed_provider.model_name_for(mode)} is not downloaded on this PC yet. "
+                       "Download it first, or keep the current engine.",
+            )
         if req.matryoshka_dimension is not None:
             _embed_provider.set_matryoshka_dimension(req.matryoshka_dimension)
         _embed_provider.set_mode(mode)
@@ -231,10 +306,10 @@ def update_engine_mode(req: EngineModeUpdateRequest):
         _db.set_privacy_setting("matryoshka_dimension", str(_embed_provider.matryoshka_dimension))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    global _engine_notice
+    _engine_notice = ""
     return {
-        "mode": _embed_provider.mode.value,
-        "matryoshka_dimension": _embed_provider.matryoshka_dimension,
-        "available_modes": [item.value for item in EngineMode],
+        **_engine_mode_payload(),
         "reindex_recommended": (
             previous_mode is not _embed_provider.mode
             or previous_dimension != _embed_provider.matryoshka_dimension
@@ -738,11 +813,16 @@ def add_indexed_folder(req: AddFolderRequest, background_tasks: BackgroundTasks)
 @app.delete("/api/folders")
 def remove_indexed_folder(req: AddFolderRequest):
     db, _ = get_services()
+    folder_id = db.folder_id_for_path(req.path)
+    if folder_id is None:
+        raise HTTPException(status_code=404, detail="This folder is not in the index")
     try:
-        db.remove_folder(req.path)
-        return {"status": "removed", "path": req.path}
+        removed = db.remove_folder(folder_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+    if _vector_store is not None:
+        _vector_store.invalidate_all()
+    return {"status": "removed", "path": req.path, "files_removed": removed}
 
 
 @app.post("/api/indexing/scan")
@@ -760,21 +840,50 @@ def get_indexing_progress():
         return dict(_indexing_status)
 
 
+_scan_queue: List[str] = []
+_scan_thread: Optional[threading.Thread] = None
+
+
 def run_folder_scan(folder_path_str: str):
-    global _indexing_status
+    """Queue a folder scan. Scans run one at a time in a background thread;
+    a folder already waiting in the queue is not added twice."""
+    global _scan_thread
+    with _indexing_lock:
+        if folder_path_str not in _scan_queue and _indexing_status.get("current_folder_active") != folder_path_str:
+            _scan_queue.append(folder_path_str)
+        _indexing_status["queued_folders"] = len(_scan_queue)
+        if _scan_thread is not None and _scan_thread.is_alive():
+            return
+        _scan_thread = threading.Thread(target=_scan_queue_worker, name="ifile-scan-queue", daemon=True)
+        _scan_thread.start()
+
+
+def _scan_queue_worker():
+    while True:
+        with _indexing_lock:
+            if not _scan_queue:
+                _indexing_status["is_scanning"] = False
+                _indexing_status["current_folder_active"] = None
+                _indexing_status["queued_folders"] = 0
+                return
+            folder = _scan_queue.pop(0)
+            _indexing_status["queued_folders"] = len(_scan_queue)
+            _indexing_status["current_folder_active"] = folder
+        _scan_one_folder(folder)
+
+
+def _scan_one_folder(folder_path_str: str):
     db, agent = get_services()
 
     with _indexing_lock:
-        if _indexing_status["is_scanning"]:
-            return
         _indexing_status["is_scanning"] = True
         _indexing_status["current_folder"] = folder_path_str
         _indexing_status["current_count"] = 0
         _indexing_status["total_count"] = 0
         _indexing_status["failures"] = 0
+        _indexing_status["last_error"] = ""
 
     try:
-        # Use existing ScanWorker logic directly
         worker = ScanWorker(
             db,
             folder_path_str,
@@ -792,16 +901,70 @@ def run_folder_scan(folder_path_str: str):
 
         def on_comp(tot, fail):
             with _indexing_lock:
-                _indexing_status["is_scanning"] = False
                 _indexing_status["failures"] = fail
 
         worker.progress.connect(on_prog)
         worker.completed.connect(on_comp)
         worker.run()
+
+        # Drop files that were deleted from disk since the last scan.
+        folder_id = db.folder_id_for_path(folder_path_str)
+        if folder_id is not None:
+            removed = db.reconcile_missing_files(folder_id=folder_id)
+            if removed and _vector_store is not None:
+                _vector_store.invalidate_all()
     except Exception as exc:
+        logger.exception("Folder scan failed for %s", folder_path_str)
         with _indexing_lock:
-            _indexing_status["is_scanning"] = False
             _indexing_status["last_error"] = str(exc)
+
+
+_picker_lock = threading.Lock()
+
+
+def _native_pick(kind: str) -> Optional[str]:
+    """Show a Windows file/folder dialog on this PC (used by browser mode,
+    where web pages cannot read real file paths)."""
+    import tkinter
+    from tkinter import filedialog
+
+    root = tkinter.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        if kind == "folder":
+            chosen = filedialog.askdirectory(parent=root, title="Choose a folder for i-file")
+        else:
+            chosen = filedialog.askopenfilename(
+                parent=root,
+                title="Choose a photo",
+                filetypes=[("Photos", "*.jpg *.jpeg *.png *.webp *.bmp *.heic *.tif *.tiff"), ("All files", "*.*")],
+            )
+    finally:
+        root.destroy()
+    return str(Path(chosen)) if chosen else None
+
+
+@app.post("/api/system/pick")
+def pick_path(kind: str = Query("folder", pattern="^(folder|image)$")):
+    if not _picker_lock.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="A file dialog is already open")
+    try:
+        return {"path": _native_pick(kind)}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open the file dialog: {exc}")
+    finally:
+        _picker_lock.release()
+
+
+@app.post("/api/indexing/scan-all")
+def trigger_scan_all():
+    db, _ = get_services()
+    paths = [str(row["path"]) for row in db.folders()]
+    for path in paths:
+        if Path(path).is_dir():
+            run_folder_scan(path)
+    return {"status": "scanning_started", "folders": len(paths)}
 
 
 # ── Search History & Saved Searches Endpoints ─────────────────────────────────
@@ -856,13 +1019,25 @@ def delete_saved_search(search_id: int):
 
 # ── OS Native File Actions ────────────────────────────────────────────────────
 
+_BLOCKED_OPEN_EXTENSIONS = {
+    ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse",
+    ".wsf", ".wsh", ".msi", ".msp", ".scr", ".lnk", ".url", ".hta", ".cpl", ".jar",
+    ".reg", ".pif", ".application", ".appref-ms", ".dll", ".sys",
+}
+
+
 @app.post("/api/open-file")
 def open_local_file(req: OpenFileRequest):
     db, agent = get_services()
     pe = agent.privacy_engine
 
-    # Check file privacy state
+    # Only files that are in the index can be opened, and never programs or
+    # scripts: this route must not become a way to launch arbitrary code.
     f_rec = db.get_file_by_path(req.path)
+    if not f_rec:
+        raise HTTPException(status_code=404, detail="Only indexed files can be opened")
+    if Path(req.path).suffix.lower() in _BLOCKED_OPEN_EXTENSIONS and not req.reveal:
+        raise HTTPException(status_code=403, detail="Programs and scripts can only be shown in their folder, not opened")
     if f_rec:
         p_state = (f_rec.get("privacy_state") or "NORMAL").upper()
         if p_state in ("PROTECTED", "HIDDEN"):

@@ -225,7 +225,7 @@ class ScanWorker(QThread):
                     elif image:
                         vector = provider.embed_multimodal({"text": payload_text + " <|image|>", "image": [image]})
                     else:
-                        vector = provider.embed_batch([payload_text], query=False)[0]
+                        vector = provider.embed_batch([payload_text])[0]
                     full_key = "gemma_hybrid_f32"
                     prefix_key = "gemma_hybrid_int8_256"
                     chunk_record = {
@@ -241,7 +241,7 @@ class ScanWorker(QThread):
                     elif chunk_index == 0 and (image or video or audio) and hasattr(provider, "embed_interleaved"):
                         vector = provider.embed_interleaved(text=chunk_text, image=image, video=video, audio=audio)
                     else:
-                        vector = provider.embed_batch([chunk_text or title], query=False)[0]
+                        vector = provider.embed_batch([chunk_text or title])[0]
                     full_key = "gemma_pure_f32"
                     chunk_record = {
                         "chunk_index": chunk_index,
@@ -250,7 +250,7 @@ class ScanWorker(QThread):
                         full_key: np.asarray(vector, dtype=np.float32).tobytes(),
                     }
                 else:
-                    vector = provider.embed_batch([chunk_text or title], query=False)[0]
+                    vector = provider.embed_batch([chunk_text or title])[0]
                     chunk_record = {"chunk_index": chunk_index, "page_number": 1, "chunk_text": chunk_text or title}
                 vector = np.asarray(vector, dtype=np.float32).reshape(-1)
                 norm = float(np.linalg.norm(vector))
@@ -280,7 +280,7 @@ class ScanWorker(QThread):
                 if hasattr(self._vector_store, "invalidate_chunk_index"):
                     self._vector_store.invalidate_chunk_index("pure" if mode == "GEMMA_PURE" else "hybrid")
         except Exception:
-            logger.debug("Vector indexing skipped for %s", path.name, exc_info=True)
+            logger.warning("Vector indexing failed for %s", path.name, exc_info=True)
 
     def run(self) -> None:
         failures = 0
@@ -291,6 +291,18 @@ class ScanWorker(QThread):
                 self.database.mark_folder_scanned(self.folder_id)
                 self.completed.emit(0, 0)
                 return
+
+            # Files that have no vector for the current engine yet (for example
+            # after switching engines, or after an indexing failure).
+            vectorized_ids: Optional[set[int]] = None
+            provider = self._embedding_provider
+            if provider is not None and self._vector_store is not None and hasattr(self._vector_store, "entity_ids_with_vectors"):
+                try:
+                    vectorized_ids = self._vector_store.entity_ids_with_vectors(
+                        getattr(provider, "storage_model_name", provider.model_name)
+                    )
+                except Exception:
+                    logger.warning("Could not read existing vectors", exc_info=True)
 
             pending_by_path: dict[str, list[dict]] = {}
             if hasattr(self.database, "get_pending_ingestion_jobs"):
@@ -338,6 +350,8 @@ class ScanWorker(QThread):
                                         int(pending_job["job_id"]),
                                     )
                         if not pending_tiers.intersection({0, 1}):
+                            if vectorized_ids is not None and int(existing["id"]) not in vectorized_ids:
+                                self._index_file_embeddings(int(existing["id"]), resolved)
                             continue
 
                     # 3. Checkpoint job start
